@@ -227,6 +227,7 @@ const via = u => useProxy() ? CFG.proxy + '?u=' + encodeURIComponent(u) : u;
 const pad = n => String(n).padStart(2, '0');
 const fmtUT = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:00`;
 const hhmm = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
+const quando = s => { const ms = Date.parse(s); if (!isFinite(ms)) return ''; const g = v => new Date(v).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' }); const d = g(ms); return (d === g(Date.now()) ? '' : d === g(Date.now() - 864e5) ? 'ieri ' : 'il ' + new Date(ms).toLocaleDateString('it-IT', { day: 'numeric', month: 'numeric', timeZone: 'Europe/Rome' }) + ' ') + 'alle ' + hhmm(ms); }; // data del brillamento: oggi, ieri o giorno/mese
 const hhmmUT = t => { const d = new Date(t); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); };
 const num = v => (v === null || v === undefined || v === '' || isNaN(+v)) ? null : +v;
 const pos = v => { const x = num(v); return x && x > 0 ? x : null; };
@@ -623,7 +624,7 @@ async function drawSole(el, stretto) {
     t += `<tr><td>Flusso solare<br><span class="note">10,7 cm (SFI), ${d.data}</span></td><td><b>${d.sfi}</b></td><td>${liv(d.sfi, [80, 110, 150], ['basso: MUF bassa, preferire 40–80 m', 'medio: 20 m buoni, 15 m a tratti', 'buono: 15–12 m aperti di giorno', 'alto: anche 10 m aperti in pieno giorno'])}</td></tr>`;
     t += `<tr><td>Brillamenti<br><span class="note">${d.data}</span></td><td><b>C ${d.C} · M ${d.M} · X ${d.X}</b></td><td>${d.X ? 'brillamenti X: possibili blackout radio HF sul lato illuminato' : d.M ? 'brillamenti M: brevi affievolimenti (fadeout) delle HF di giorno' : 'nessun brillamento forte'}</td></tr>`;
   }
-  if (x) t += `<tr><td>Raggi X adesso<br><span class="note">satellite GOES</span></td><td><b>${x.current_class || '–'}</b></td><td>${/^[MX]/.test(x.current_class || '') ? 'brillamento in corso: possibile fadeout delle HF sul lato giorno' : 'livello normale'}${x.max_class ? ` · ultimo brillamento ${x.max_class} alle ${hhmm(Date.parse(x.max_time))}` : ''}</td></tr>`;
+  if (x) t += `<tr><td>Raggi X adesso<br><span class="note">satellite GOES</span></td><td><b>${x.current_class || '–'}</b></td><td>${/^[MX]/.test(x.current_class || '') ? 'brillamento in corso: possibile fadeout delle HF sul lato giorno' : 'livello normale'}${x.max_class ? ` · ultimo brillamento ${x.max_class} ${quando(x.max_time)}` : x.begin_time && x.end_time === 'Unk' ? ` · evento in corso, iniziato ${quando(x.begin_time)}` : ''}</td></tr>`;
   el.innerHTML = '<h3 style="margin:0 0 6px;font-size:15px">Il Sole adesso</h3>' +
     `<div style="display:grid;grid-template-columns:${stretto ? '1fr' : 'minmax(0,360px) 1fr'};gap:14px;align-items:start">` +
     `<div class="sole-img">${img('HMIIC', 'Macchie solari (luce visibile)')}${img('0193', 'Corona e brillamenti (ultravioletto)')}</div><div>` +
