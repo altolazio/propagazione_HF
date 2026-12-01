@@ -1,3 +1,4 @@
 ora_utc,banda,tx,rx_attivi_0_500km,sentito_0_500km,rx_attivi_500_1000km,sentito_500_1000km,rx_attivi_1000_2000km,sentito_1000_2000km,rx_attivi_2000_3000km,sentito_2000_3000km,km_max_sentito,snr_max_100w_db
 2026-12-01T12:00:00Z,40 m,I0LYO,14,11,76,42,179,16,13,0,1897,33
 2026-12-01T13:00:00Z,40 m,I0LYO,16,14,80,54,176,27,12,0,1897,30
+2026-12-01T14:00:00Z,40 m,I0LYO,16,13,83,56,189,48,11,0,2751,31
