@@ -672,7 +672,7 @@ async function renderItalia(cur) {
   const la = [...ra].reverse().find(r => r.fof2), lb = [...rb].reverse().find(r => r.fof2);
   if (la && lb && Date.now() - la.t < 1.5 * H && Date.now() - lb.t < 1.5 * H && Math.abs(la.t - lb.t) <= 30 * 60e3) {
     const d = Math.abs(la.fof2 - lb.fof2), pc = d / ((la.fof2 + lb.fof2) / 2) * 100;
-    const [col, giud] = d <= 0.5 ? ['var(--open)', 'concordano: dato affidabile'] : d <= 1.0 ? ['var(--marg)', 'lieve differenza: normale con ionosfera irregolare'] : ['var(--muf)', 'non concordano: una delle due scalature automatiche potrebbe essere errata, confrontare con l’ionogramma'];
+    const [col, giud] = d <= 0.5 ? ['var(--open)', 'concordano: dato affidabile'] : d <= 1.0 ? ['var(--marg)', 'lieve differenza: normale con ionosfera irregolare'] : ['var(--muf)', 'non concordano: una delle due scalature automatiche potrebbe essere errata, confrontare con lo ionogramma'];
     h += `<tr><td class="l" colspan="8" style="border-top:2px solid var(--line)"><b>Confronto ionosonde di Roma</b> · foF2 AIS-INGV ${f1(la.fof2)} · Digisonde ${f1(lb.fof2)} MHz → differenza ${f1(d)} MHz (${pc.toFixed(0)}%): <b style="color:${col}">${giud}</b></td></tr>`;
   }
   h += '</table><p class="note">Valori in MHz. Le stazioni distanti tra loro descrivono la ionosfera di zone diverse: per un collegamento conta la ionosfera a metà strada. Roma ha due strumenti diversi (AIS-INGV con Autoscala e Digisonde con ARTIST): piccole differenze tra i due sono normali; la riga “Confronto ionosonde di Roma” mostra la differenza (entro 0,5 MHz concordano, oltre 1 MHz probabile errore di scalatura).</p>';

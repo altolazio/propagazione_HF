@@ -111,6 +111,15 @@ const HTML = `
         <li><b>Di notte le tracce possono apparire sfrangiate</b> ("spread-F"): lo strato F è irregolare e la scalatura automatica può mancare. È normale trovare qualche valore assente.</li>
       </ol>
       <p><b>Negli ionogrammi INGV</b> della sezione qui sopra il riquadro a destra riporta i valori ricavati automaticamente (Autoscala), e la traccia ricostruita è sovrapposta in colore. Gli <b>ionogrammi obliqui IONONET</b> si leggono in modo simile, ma descrivono un collegamento reale tra trasmettitore (Montelibretti) e ricevitore: la traccia ha la forma di una "punta" rivolta a destra, e <b>la punta più a destra è la MUF di quel collegamento</b> in quel momento.</p>
+      <div class="g-ex" style="margin-top:10px">
+        <p style="margin:0 0 6px"><b>Come vengono “letti” gli ionogrammi (scalatura automatica)</b></p>
+        <p style="margin:0 0 6px">I valori della pagina (foF2, foE, foEs, M(3000)…) non li legge una persona: li ricava un programma dallo ionogramma pochi minuti dopo la misura. L’INGV usa due metodi:</p>
+        <ul style="margin:0 0 6px;padding-left:20px">
+          <li><b>Autoscala</b> – sviluppato dall’INGV, sulle ionosonde AIS-INGV di Roma e La Spezia: riconosce le tracce confrontando l’immagine con una serie di curve-modello e sceglie quella che si adatta meglio; l’altezza degli strati (hmF2) viene poi ricostruita con un modello adattivo.</li>
+          <li><b>ARTIST</b> – nato con le Digisonde, su Roma (DPS-4D) e Gibilmanna: usa anche ciò che la Digisonde registra per ogni eco, come la polarizzazione (per separare traccia ordinaria e straordinaria) e la direzione di arrivo.</li>
+        </ul>
+        <p style="margin:0">Entrambi lavorano bene con ionosfera tranquilla; possono sbagliare o non dare valori con <b>spread-F</b> (tracce sfrangiate, soprattutto di notte), <b>E sporadico denso</b> che nasconde lo strato F o <b>forte assorbimento</b>. Per questo a volte un valore manca o due ionosonde vicine non concordano: il <b>confronto delle due ionosonde di Roma</b>, nella tabella in alto, serve proprio a scoprirlo.</p>
+      </div>
     </div>
   </details>
 
