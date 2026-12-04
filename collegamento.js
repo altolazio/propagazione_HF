@@ -125,20 +125,31 @@ async function datiAttuali() {
 }
 
 /* ---------- ionosfera stimata nel punto medio: media pesata con l'inverso del quadrato della distanza ---------- */
+// Le due ionosonde di Roma (AIS-INGV e Digisonde) sono nello stesso punto: prima si fa la media dei loro valori,
+// poi Roma entra nella media pesata una volta sola, come La Spezia e Gibilmanna (dal 4/12/2026).
 function stimaNelPunto(mid, dati) {
-  const usate = [];
-  let wsum = 0; const acc = { fof2: 0, muf: 0, m: 0, hmf2: 0, foe: 0, ftes: 0 }, wk = { ...acc };
+  const siti = {};
   for (const [st, v] of Object.entries(dati)) {
     if (!v) continue;
-    const S = STAZ[st], d = Math.max(50, distanza([null, mid[0], mid[1]], [null, S.lat, S.lon]));
-    const w = 1 / (d * d); wsum += w; usate.push({ st, d, w, t: v.t });
-    for (const k of Object.keys(acc)) if (v[k]) { acc[k] += w * v[k]; wk[k] += w; }
+    const id = st.startsWith('r') ? 'Roma' : st;
+    (siti[id] = siti[id] || { S: STAZ[st], v: [] }).v.push(v);
+  }
+  const usate = [];
+  let wsum = 0; const acc = { fof2: 0, muf: 0, m: 0, hmf2: 0, foe: 0, ftes: 0 }, wk = { ...acc };
+  for (const [id, g] of Object.entries(siti)) {
+    const d = Math.max(50, distanza([null, mid[0], mid[1]], [null, g.S.lat, g.S.lon]));
+    const w = 1 / (d * d); wsum += w;
+    usate.push({ nome: id === 'Roma' ? 'Roma' : g.S.nome, d, w, t: Math.min(...g.v.map(v => v.t)) });
+    for (const k of Object.keys(acc)) {
+      const val = g.v.map(v => v[k]).filter(x => x);
+      if (val.length) { acc[k] += w * val.reduce((a, b) => a + b, 0) / val.length; wk[k] += w; }
+    }
   }
   if (!wsum) return null;
   const s = {}; for (const k of Object.keys(acc)) s[k] = wk[k] ? acc[k] / wk[k] : null;
-  // peso percentuale di ogni ionosonda (Roma AIS + Roma Digisonde accorpate)
+  // peso percentuale di ogni sito
   const pesi = {};
-  usate.forEach(u => { const n = u.st.startsWith('r') ? 'Roma' : STAZ[u.st].nome; pesi[n] = (pesi[n] || 0) + u.w / wsum; });
+  usate.forEach(u => { pesi[u.nome] = (pesi[u.nome] || 0) + u.w / wsum; });
   s.pesi = Object.entries(pesi).sort((a, b) => b[1] - a[1]);
   s.t = Math.min(...usate.map(u => u.t));
   return s;
