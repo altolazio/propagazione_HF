@@ -100,3 +100,25 @@ jobs:
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
 
+
+  # Controllo dell'archivio (dal 4/12/2026): una volta all'ora, al giro delle :50, verifica che l'ultimo
+  # salvataggio dell'archivio storico non sia più vecchio di 2 ore. Se lo è, l'esecuzione finisce con la
+  # X rossa e GitHub manda una mail all'account. La pagina è già pubblicata e non ne risente.
+  controllo-archivio:
+    needs: [aggiorna, pubblica]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Archivio aggiornato da meno di 2 ore?
+        run: |
+          MIN=$(date -u +%-M)
+          if [ "$MIN" -lt 45 ]; then echo "Il controllo dell'archivio si fa solo al giro delle :50."; exit 0; fi
+          ULT=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/archivio/stato.json" | jq -r '.ultimoGiro // empty')
+          if [ -z "$ULT" ]; then echo "::error title=Archivio non leggibile::stato.json del ramo archivio non trovato o senza ultimoGiro."; exit 1; fi
+          ETA=$(( ( $(date -u +%s) - $(date -u -d "$ULT" +%s) ) / 60 ))
+          echo "Ultimo salvataggio dell'archivio: $ULT ($ETA minuti fa)"
+          if [ "$ETA" -gt 120 ]; then
+            echo "::error title=Archivio fermo::Ultimo salvataggio $ULT ($ETA minuti fa). Controllare il passo 'Archivio storico' del job 'aggiorna'."
+            exit 1
+          fi
