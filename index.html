@@ -229,18 +229,6 @@ const fmtUT = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getU
 const hhmm = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
 const quando = s => { const ms = Date.parse(s); if (!isFinite(ms)) return ''; const g = v => new Date(v).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' }); const d = g(ms); return (d === g(Date.now()) ? '' : d === g(Date.now() - 864e5) ? 'ieri ' : 'il ' + new Date(ms).toLocaleDateString('it-IT', { day: 'numeric', month: 'numeric', timeZone: 'Europe/Rome' }) + ' ') + 'alle ' + hhmm(ms); }; // data del brillamento: oggi, ieri o giorno/mese
 const hhmmUT = t => { const d = new Date(t); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); };
-// Contatore anonimo (VPS della Sezione): un segnale vuoto all'apertura e ogni 15 min, nessun cookie né identificativo
-const CONTATORE = 'https://contatore.arialtolazio.it';
-let utentiTxt = '';
-async function contaUtenti(segnale) {
-  try {
-    const r = await fetch(CONTATORE + (segnale ? '/ping' : '/n'), { method: segnale ? 'POST' : 'GET', cache: 'no-store' });
-    const n = (await r.json()).utenti_15min;
-    utentiTxt = n > 0 ? `<br>${n} ${n === 1 ? 'utente' : 'utenti'} sulla pagina negli ultimi 15 min` : '';
-    const el = document.getElementById('utenti'); if (el) el.innerHTML = utentiTxt;
-  } catch (e) {}
-}
-contaUtenti(true); setInterval(() => contaUtenti(true), 15 * 60e3); setInterval(() => contaUtenti(false), 5 * 60e3);
 const num = v => (v === null || v === undefined || v === '' || isNaN(+v)) ? null : +v;
 const pos = v => { const x = num(v); return x && x > 0 ? x : null; };
 const f1 = v => v == null ? '–' : v.toFixed(1);
@@ -439,6 +427,19 @@ function forecast(recs, bt) {
 }
 
 /* ================= RENDER ================= */
+// (fuori dal blocco del modello: scripts/archivio.mjs esegue in Node solo il codice tra CONFIGURAZIONE e RENDER)
+// Contatore anonimo (VPS della Sezione): un segnale vuoto all'apertura e ogni 15 min, nessun cookie né identificativo
+const CONTATORE = 'https://contatore.arialtolazio.it';
+let utentiTxt = '';
+async function contaUtenti(segnale) {
+  try {
+    const r = await fetch(CONTATORE + (segnale ? '/ping' : '/n'), { method: segnale ? 'POST' : 'GET', cache: 'no-store' });
+    const n = (await r.json()).utenti_15min;
+    utentiTxt = n > 0 ? `<br>${n} ${n === 1 ? 'utente' : 'utenti'} sulla pagina negli ultimi 15 min` : '';
+    const el = document.getElementById('utenti'); if (el) el.innerHTML = utentiTxt;
+  } catch (e) {}
+}
+contaUtenti(true); setInterval(() => contaUtenti(true), 15 * 60e3); setInterval(() => contaUtenti(false), 5 * 60e3);
 function render(st, recs, kp) {
   const last = [...recs].reverse().find(r => r.fof2);
   const alerts = [];
