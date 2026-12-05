@@ -431,13 +431,16 @@ function forecast(recs, bt) {
 // Contatore anonimo (VPS della Sezione): un segnale vuoto all'apertura e ogni 15 min, nessun cookie né identificativo
 const CONTATORE = 'https://contatore.arialtolazio.it';
 let utentiTxt = '';
-async function contaUtenti(segnale) {
+async function contaUtenti(segnale, tentativo = 1) {
   try {
     const r = await fetch(CONTATORE + (segnale ? '/ping' : '/n'), { method: segnale ? 'POST' : 'GET', cache: 'no-store' });
     const n = (await r.json()).utenti_15min;
     utentiTxt = n > 0 ? `<br>${n} ${n === 1 ? 'utente' : 'utenti'} sulla pagina negli ultimi 15 min` : '';
     const el = document.getElementById('utenti'); if (el) el.innerHTML = utentiTxt;
-  } catch (e) {}
+  } catch (e) {
+    // rete lenta o contatore momentaneamente irraggiungibile: altri due tentativi a distanza di 20 s
+    if (tentativo < 3) setTimeout(() => contaUtenti(segnale, tentativo + 1), 20e3);
+  }
 }
 contaUtenti(true); setInterval(() => contaUtenti(true), 15 * 60e3); setInterval(() => contaUtenti(false), 5 * 60e3);
 function render(st, recs, kp) {
