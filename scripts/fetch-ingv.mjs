@@ -105,4 +105,18 @@ for (const rx of OBLIQUE) {
   console.log('obliquo', rx, saved ? meta[`obl-${rx}`] : 'non disponibile');
 }
 await writeFile(`${OUT}/img/meta.json`, JSON.stringify(meta));
-if (!ok) { console.error('Nessuna stazione aggiornata'); process.exit(1); }
+// INGV che non risponde (es. HTTP 502): si pubblicano gli ultimi dati recuperati dal sito e il giro prosegue
+// (WSPR, cluster, ionogrammi obliqui, archivio). Errore, e quindi mail di GitHub, solo se mancano del tutto i dati
+// oppure se l'ultimo dato INGV ha più di 3 ore, e in quel caso una sola volta all'ora (giro delle :50).
+if (!ok) {
+  let ultimo = 0;
+  for (const st of Object.keys(STATIONS)) {
+    try { const r = JSON.parse(await readFile(`${OUT}/${st}.json`, 'utf8')).records || []; const t = r.length ? Date.parse(r.at(-1).dt.replace(' ', 'T') + 'Z') : 0; if (t > ultimo) ultimo = t; } catch {}
+  }
+  const ore = ultimo ? (Date.now() - ultimo) / H : Infinity;
+  const quando = ultimo ? `${new Date(ultimo).toISOString().slice(0, 16)}Z, ${ore.toFixed(1)} h fa` : 'nessun dato pubblicato';
+  if (!ultimo || (ore > 3 && new Date().getUTCMinutes() >= 45)) {
+    console.error(`Nessuna stazione aggiornata: ultimo dato INGV ${quando}`); process.exit(1);
+  }
+  console.log(`::warning title=INGV non risponde::Nessuna stazione aggiornata in questo giro; restano gli ultimi dati (${quando}).`);
+}
