@@ -21,5 +21,10 @@ while true; do
   if [ $n -lt 1 ]; then sleep $resto; continue; fi
   f=$(dial ${B[$i]}); [ -n "$f" ] || { echo "banda sconosciuta: ${B[$i]}"; sleep 60; continue; }
   echo "[$prof] banda ${B[$i]} ($f Hz): $n cicli"
-  stdbuf -oL -eL /usr/local/bin/rtlsdr_wsprd -f $f -c $NOMINATIVO -l $LOCATORE -g $GUADAGNO -p $PPM -d $DIRETTO -n $n || sleep 30
+  # Protezione: se rtlsdr_wsprd si blocca (chiavetta che smette di inviare campioni, successo l'11/12/2026),
+  # viene fermato 60 s dopo la fine del turno e si passa alla banda successiva riaprendo la chiavetta.
+  timeout -k 20 $((resto + 60)) stdbuf -oL -eL /usr/local/bin/rtlsdr_wsprd -f $f -c $NOMINATIVO -l $LOCATORE -g $GUADAGNO -p $PPM -d $DIRETTO -n $n
+  rc=$?
+  if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then echo "rtlsdr_wsprd bloccato su ${B[$i]}: fermato dopo $((resto + 60)) s"; sleep 5
+  elif [ $rc -ne 0 ]; then sleep 30; fi
 done
