@@ -55,8 +55,12 @@ async function station(st, cfg) {
   if (now - lastOld < 12 * H) {
     fresh.push(...await range(st, cfg.fields, new Date(lastOld - 2 * H), new Date(now + H)));   // solo le ultime ore
   } else {
-    for (let k = 0; k < DAYS * 2; k++)                                                            // primo avvio: 4 giorni a blocchi di 12 h
-      fresh.push(...await range(st, cfg.fields, new Date(now - (k + 1) * 12 * H), new Date(now - k * 12 * H + (k ? 0 : H))));
+    let falliti = 0;                                                                              // primo avvio: 4 giorni a blocchi di 12 h
+    for (let k = 0; k < DAYS * 2; k++) {                                                          // (un blocco fallito non blocca gli altri)
+      try { fresh.push(...await range(st, cfg.fields, new Date(now - (k + 1) * 12 * H), new Date(now - k * 12 * H + (k ? 0 : H)))); }
+      catch (e) { falliti++; console.error('blocco', k, st, e.message); }
+    }
+    if (!fresh.length) throw new Error(`${st}: nessun dato nei 4 giorni (${falliti} blocchi falliti)`);
   }
   const byDt = new Map(old.map(x => [x.dt, x]));
   for (const x of fresh) byDt.set(x.dt, x);
