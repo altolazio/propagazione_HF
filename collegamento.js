@@ -72,13 +72,19 @@ function secPhi(D, h) {
 const hopMax = h => 2 * RE * Math.acos(RE / (RE + h)) * 0.97;
 const secMulti = (D, h) => secPhi(D / Math.max(1, Math.ceil(D / hopMax(h))), h);
 const hmFromM = m => m ? 1490 / m - 176 : 300;
+// MUF secondo ITU-R P.1240-2 (dal 14/12/2026): MUF di base F2 della Raccomandazione moltiplicata per Rop = 1,1.
+// Scelta confrontando un mese di percorsi WSPR italiani (13/11-13/12/2026): la secante usata prima era troppo prudente
+// sulle distanze brevi (40 m di giorno, 80 m di notte). A 0 km la MUF di base vale foF2 + fH/2 (componente straordinaria).
+const ROP = 1.1, FH = 1.1;   // rapporto MUF operativa / MUF di base; girofrequenza a 300 km sull'Italia (MHz)
 function mufAt(D, s) {
   if (!s || !s.fof2) return null;
-  const muf3 = s.muf || (s.m ? s.fof2 * s.m : null); if (!muf3) return null;
-  const hv = Math.max((s.hmf2 || hmFromM(s.m)) + 40, 240);
-  const s3 = secMulti(3000, hv), sD = secMulti(D, hv), c = muf3 / (s.fof2 * s3);
-  const w = Math.min(1, Math.max(0, (sD - 1) / (s3 - 1)));
-  return s.fof2 * sD * (1 + (c - 1) * w);
+  const M = s.m || (s.muf ? s.muf / s.fof2 : null); if (!M) return null;
+  const x = s.foe && s.foe > 0.3 ? Math.max(2, s.fof2 / s.foe) : 4;
+  const B = M - 0.124 + (M * M - 4) * (0.0215 + 0.005 * Math.sin(7.854 / x - 1.9635));
+  const dmax = Math.min(4000, 4780 + (12610 + 2140 / x ** 2 - 49720 / x ** 4 + 688900 / x ** 6) * (1 / B - 0.303));
+  const C = d => { const Z = 1 - 2 * d / dmax; return 0.74 - 0.591 * Z - 0.424 * Z ** 2 - 0.090 * Z ** 3 + 0.088 * Z ** 4 + 0.181 * Z ** 5 + 0.096 * Z ** 6; };
+  const n = Math.max(1, Math.ceil(D / dmax)), d = D / n;   // oltre dmax: più salti uguali
+  return ROP * ((1 + C(d) / C(3000) * (B - 1)) * s.fof2 + FH / 2 * (1 - d / dmax));
 }
 const mufEs = (D, ftes) => ftes ? ftes * secMulti(D, 110) : null;
 
@@ -392,7 +398,8 @@ function zona(f, s) {
 /* ---------- PREVISIONE MODALITÀ CONTEST (dal 26/11/2026) ----------
    Dalla provincia dell'utente: quali capoluoghi raggiunge e su quale banda, adesso e nelle prossime 24 ore.
    Tutto calcolato nel browser con gli stessi dati e formule del calcolatore (nessun carico sul motore).
-   Bande dei contest (niente WARC né 60 m); in CW le bande "marginali" contano come aperte. */
+   Bande dei contest (niente WARC né 60 m). Dal 14/12/2026 contano come raggiungibili anche le bande "marginali"
+   (tra FOT e MUF): in SSB sono disegnate in colore più chiaro ("al limite"), in CW valgono come aperte. */
 const CB = [['160 m', 1.85, '#8a4fd8'], ['80 m', 3.65, '#e07b39'], ['40 m', 7.1, '#1f9d55'], ['20 m', 14.15, '#2f6fdc'], ['15 m', 21.2, '#d23d5b'], ['10 m', 28.5, '#d9a400']];
 const CBC = Object.fromEntries(CB.map(b => [b[0], b[2]]));
 function contestCalcola(me, dati) {
@@ -409,7 +416,12 @@ function contestCalcola(me, dati) {
   }
   return { geo, ore, n: altre.length };
 }
-const apertaIn = (x, cw) => x === 'open' || (cw && x === 'marg');
+const apertaIn = (x, cw) => x === 'open' || x === 'marg';     // raggiungibile (aperta o al limite)
+const limite = (x, cw) => x === 'marg' && !cw;                 // in SSB: al limite, colore più chiaro
+const chiaro = c => `color-mix(in srgb, ${c} 45%, #ffffff)`;     // tinta schiarita (leggibile su fondo chiaro e scuro)
+function contestLimite(C, h, cw) {   // province raggiungibili solo "al limite" per banda (solo SSB)
+  return CB.map((b, i) => cw ? 0 : C.geo.filter(g => { const s = C.ore[h].st[g.k]; return s && s[i] === 'marg'; }).length);
+}
 function contestConti(C, h, cw) {   // province aperte per banda all'ora h
   return CB.map((b, i) => C.geo.filter(g => { const s = C.ore[h].st[g.k]; return s && apertaIn(s[i], cw); }).length);
 }
@@ -419,15 +431,15 @@ function contestMappa(me, C, h, cw, banda) {
     const st = C.ore[h].st[g.k], [x, y] = P(g.lat, g.lon); let el;
     if (banda) {
       const i = CB.findIndex(b => b[0] === banda), v = st ? st[i] : null;
-      const col = apertaIn(v, cw) ? 'var(--open,#1f9d55)' : v === 'marg' ? 'var(--marg,#d9a400)' : v === 'abs' ? 'var(--abs,#e07b39)' : 'var(--closed,#c9ced6)';
-      el = `<circle cx="${x}" cy="${y}" r="${apertaIn(v, cw) ? 4.2 : 3.2}" fill="${col}" stroke="var(--card,#fff)" stroke-width=".7"/>`;
-      g.tip = `${banda}: ${v ? (apertaIn(v, cw) ? 'aperta' : TXT[v]) : 'nessun dato'}`;
+      const col = apertaIn(v, cw) ? 'var(--open,#1f9d55)' : v === 'abs' ? 'var(--abs,#e07b39)' : 'var(--closed,#c9ced6)';
+      el = `<circle cx="${x}" cy="${y}" r="${apertaIn(v, cw) ? 4.2 : 3.2}" fill="${limite(v, cw) ? chiaro('#1f9d55') : col}" stroke="var(--card,#fff)" stroke-width=".7"/>`;
+      g.tip = `${banda}: ${v ? (limite(v, cw) ? 'al limite' : apertaIn(v, cw) ? 'aperta' : TXT[v]) : 'nessun dato'}`;
     } else {
-      const ap = st ? CB.filter((b, i) => apertaIn(st[i], cw)).map(b => b[0]) : [], mg = st ? CB.filter((b, i) => st[i] === 'marg').map(b => b[0]) : [];
-      const m = ap[ap.length - 1], mm = mg[mg.length - 1];
-      el = m ? `<circle cx="${x}" cy="${y}" r="4.2" fill="${CBC[m]}" stroke="var(--card,#fff)" stroke-width=".7"/>`
-        : mm ? `<circle cx="${x}" cy="${y}" r="3.4" fill="none" stroke="${CBC[mm]}" stroke-width="1.6"/>` : `<circle cx="${x}" cy="${y}" r="3" fill="var(--closed,#c9ced6)"/>`;
-      g.tip = m ? `banda migliore: ${m}${ap.length > 1 ? ' (aperte: ' + ap.join(', ') + ')' : ''}` : mm ? `solo marginale: ${mm}` : 'non raggiungibile';
+      const ap = st ? CB.filter((b, i) => apertaIn(st[i], cw)).map(b => b[0]) : [];
+      const m = ap[ap.length - 1], lm = m && limite(st[CB.findIndex(b => b[0] === m)], cw);
+      el = m ? `<circle cx="${x}" cy="${y}" r="4.2" fill="${lm ? chiaro(CBC[m]) : CBC[m]}" stroke="var(--card,#fff)" stroke-width=".7"/>`
+        : `<circle cx="${x}" cy="${y}" r="3" fill="var(--closed,#c9ced6)"/>`;
+      g.tip = m ? `banda migliore: ${m}${lm ? ' (al limite)' : ''}${ap.length > 1 ? ' – raggiungibile su: ' + ap.join(', ') : ''}` : 'non raggiungibile';
     }
     s += `<g class="cg-pv" data-k="${g.k}" style="cursor:pointer">${el}<circle cx="${x}" cy="${y}" r="7" fill="transparent"/><title>${esc(g.nome)} (${g.k}), ${Math.round(g.D0)} km – ${g.tip}. Clic: apri nel Calcolatore QSO</title></g>`;
   }
@@ -494,12 +506,13 @@ function mountContest(btnCalc, apriCalc) {
   const disegna = () => {
     const n = contestConti(C, h, cw), n0 = contestConti(C, 0, cw), nCw = contestConti(C, 0, true), max = C.n;
     const quando = h ? 'alle ' + hhmm(C.ore[h].T - H / 2) : 'adesso', top = n.indexOf(Math.max(...n));
-    const barre = CB.map(([b, , col], i) => `<div class="ct-br"><span class="ct-bl">${b}</span><span class="ct-bb" style="width:${Math.max(2, n0[i] / max * 150)}px;background:${col}"></span><b>${n0[i]}</b></div>`).join('');
+    const lim0 = contestLimite(C, 0, cw);
+    const barre = CB.map(([b, , col], i) => `<div class="ct-br"><span class="ct-bl">${b}</span><span class="ct-bb" style="width:${Math.max(2, (n0[i] - lim0[i]) / max * 150)}px;background:${col}"></span>${lim0[i] ? `<span class="ct-bb" style="width:${lim0[i] / max * 150}px;background:${chiaro(col)};margin-left:-8px"></span>` : ''}<b>${n0[i]}</b>${lim0[i] ? `<span class="cg-small">(${lim0[i]} al limite)</span>` : ''}</div>`).join('');
     const ord = CB.map((b, i) => [b[0], n0[i]]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
     const testo1 = ord.length ? `Su <b>${ord[0][0]}</b> raggiungi <b>${ord[0][1]}</b> capoluoghi su ${max}${ord[1] ? `, su <b>${ord[1][0]}</b> ${ord[1][1]}` : ''}.` : 'Adesso nessuna banda raggiunge le altre province.';
     const piuCw = !cw && CB.map((b, i) => [b[0], nCw[i] - n0[i]]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0];
-    const leg = CB.map(([b, , c]) => `<span><i style="background:${c}"></i>${b}</span>`).join('') + '<span><i style="background:none;border:1.6px solid var(--mute,#5f6b78)"></i>solo marginale</span><span><i style="background:var(--closed,#c9ced6)"></i>non raggiungibile</span>';
-    const leg1 = '<span><i style="background:var(--open,#1f9d55)"></i>aperta</span><span><i style="background:var(--marg,#d9a400)"></i>marginale</span><span><i style="background:var(--abs,#e07b39)"></i>assorbita</span><span><i style="background:var(--closed,#c9ced6)"></i>chiusa</span>';
+    const leg = CB.map(([b, , c]) => `<span><i style="background:${c}"></i>${b}</span>`).join('') + (cw ? '' : `<span><i style="background:${chiaro('#8a96a3')}"></i>colore chiaro = al limite</span>`) + '<span><i style="background:var(--closed,#c9ced6)"></i>non raggiungibile</span>';
+    const leg1 = '<span><i style="background:var(--open,#1f9d55)"></i>aperta</span>' + (cw ? '' : `<span><i style="background:${chiaro('#1f9d55')}"></i>al limite</span>`) + '<span><i style="background:var(--abs,#e07b39)"></i>assorbita</span><span><i style="background:var(--closed,#c9ced6)"></i>chiusa</span>';
     res.innerHTML = `
       <div class="cg-sec"><h3>1. Adesso: province raggiungibili per banda (${cw ? 'CW' : 'SSB'})</h3>
         <div class="cg-two"><div style="flex:1;min-width:220px">${barre}</div><div class="cg-col cg-small" style="max-width:260px">${testo1}${piuCw ? `<br><br>In <b>CW</b> i ${piuCw[0]} salgono di ${piuCw[1]} province: in telegrafia passano anche i segnali al limite.` : ''}</div></div></div>
@@ -507,7 +520,7 @@ function mountContest(btnCalc, apriCalc) {
         <div class="cg-zb ct-vista"><button type="button" data-b="" class="${banda ? '' : 'on'}">Banda migliore</button>${CB.map(([b], i) => `<button type="button" data-b="${b}" class="${banda === b ? 'on' : ''}${i === top && n[i] ? ' top' : ''}"${i === top && n[i] ? ` title="Banda con più province ${quando}: ${n[i]}"` : ''}>${b}</button>`).join('')}${n[top] ? `<span class="cg-small ct-top">in verde la banda con più province ${quando} (${n[top]})</span>` : ''}</div>
         <div class="cg-sl">ora<button type="button" class="cg-fr" data-d="-1" aria-label="Ora precedente">◀</button><input type="range" min="0" max="23" value="${h}" aria-label="Ora"><button type="button" class="cg-fr" data-d="1" aria-label="Ora successiva">▶</button><span class="cg-slh">${quando}</span></div>
         <div class="cg-two"><div class="cg-mapbox">${contestMappa(me, C, h, cw, banda)}</div>
-        <div class="cg-col">${banda ? `Sui <b>${banda}</b> ${quando}: in verde le province raggiungibili (<b>${n[CB.findIndex(b => b[0] === banda)]}</b>), in giallo quelle al limite, in grigio quelle non raggiungibili (zona di silenzio o banda chiusa).` : `Ogni pallino è un capoluogo, colorato con la <b>banda più alta su cui lo raggiungi</b> (${quando}).`}<br><br>Passando sopra un pallino compaiono provincia, distanza e stato; <b>cliccandolo</b> si apre il Calcolatore QSO per quel collegamento.
+        <div class="cg-col">${banda ? `Sui <b>${banda}</b> ${quando}: in verde le province raggiungibili (<b>${n[CB.findIndex(b => b[0] === banda)]}</b>${cw ? '' : ', in verde chiaro quelle al limite'}), in grigio quelle non raggiungibili (zona di silenzio o banda chiusa).` : `Ogni pallino è un capoluogo, colorato con la <b>banda più alta su cui lo raggiungi</b> (${quando}).`}<br><br>Passando sopra un pallino compaiono provincia, distanza e stato; <b>cliccandolo</b> si apre il Calcolatore QSO per quel collegamento.
         <div class="cg-leg">${banda ? leg1 : leg}</div></div></div></div>
       <div class="cg-sec"><h3>3. Il tuo contest: previsione delle prossime 24 h</h3>
         <div style="overflow-x:auto">${contestGriglia(C, cw)}</div>
@@ -516,7 +529,7 @@ function mountContest(btnCalc, apriCalc) {
         <li><b>Previsione</b> calcolata solo dalle misure delle ionosonde INGV (foF2, M(3000)F2, foE) e dalla previsione a 24 ore della pagina; non tiene conto di potenza, antenna, rumore e affollamento della banda.</li>
         <li><b>Tra capoluoghi</b>: lontano dalle ionosonde di Roma, La Spezia e Gibilmanna (Sardegna, estremo Nord-Est e Sud) la stima è meno precisa.</li>
         <li><b>Bande WARC</b> (30, 17, 12 m) escluse: nei contest non si usano; esclusi anche i 60 m.</li>
-        <li><b>CW</b>: approssimazione; in telegrafia contano come aperte anche le bande marginali (il CW passa con segnali 20–25 dB più deboli della SSB).</li>
+        <li><b>Al limite</b>: la frequenza è tra la FOT e la MUF. Conta come raggiungibile perché, dai percorsi WSPR italiani, la fonia passa in circa 6 casi su 10; in SSB è disegnata in colore più chiaro. In <b>CW</b>, che passa con segnali 20–25 dB più deboli, vale come aperta.</li>
         <li><b>Oltre 24 ore</b> non c’è previsione: per un contest di 48 ore riaprire la finestra il secondo giorno.</li>
         <li>Durante una <b>tempesta geomagnetica</b> (avviso in cima alla pagina) le ore future sono meno affidabili.</li></ul>`;
     res.querySelector('.ct-vista').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { banda = b.dataset.b || null; disegna(); } });

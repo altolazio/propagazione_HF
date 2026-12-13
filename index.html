@@ -157,7 +157,7 @@
       <summary>Come funziona il modello</summary>
       <div class="note" style="margin-top:8px;font-size:13px">
         <p><b>Dati.</b> Ogni 15 minuti la ionosonda INGV misura foF2, M(3000)F2, MUF(3000)F2, foE, ftEs e hmF2 (scalatura automatica Autoscala). Un processo automatico li scarica ogni 15 minuti dal servizio web eSWua dell'INGV e la pagina si aggiorna da sola.</p>
-        <p><b>MUF per distanza.</b> Dalla MUF(3000) misurata e dall'altezza dello strato (hmF2) si calcola la MUF per 0–3000 km con la legge della secante su Terra sferica, calibrata in modo che a 3000 km coincida con il valore misurato e a 0 km con foF2. FOT = 85% della MUF. Oltre circa 3500 km si assumono più salti uguali.</p>
+        <p><b>MUF per distanza.</b> Da foF2, M(3000)F2 e foE misurati si calcola la MUF di base per 0–4000 km con il metodo della Raccomandazione ITU-R P.1240-2 (a 0 km vale foF2 + metà della girofrequenza, cioè circa foF2 + 0,55 MHz), moltiplicata per Rop = 1,1 (MUF operativa). Rop è stato scelto il 14/12/2026 confrontando un mese di percorsi WSPR italiani. FOT = 85% della MUF. Oltre la distanza massima di un salto si assumono più salti uguali.</p>
         <p><b>Previsione.</b> Si parte dalla mediana di foF2 degli ultimi 27 giorni per ogni quarto d'ora (fornita dall'INGV) e si applica lo scarto attuale rispetto alla mediana, che si attenua nel tempo con una costante τ. Il valore di τ e l'ampiezza della fascia di incertezza sono ricavati automaticamente confrontando, sugli ultimi giorni, ciò che il modello avrebbe previsto con ciò che è stato misurato.</p>
         <p><b>Limiti.</b> Il modello descrive la ionosfera sopra la ionosonda: è valido per collegamenti il cui punto di riflessione cade entro qualche centinaio di km (Italia e paesi vicini). Per i DX lunghi è solo indicativo. Non prevede l'inizio delle tempeste geomagnetiche: per questo c'è l'indice Kp NOAA. L'assorbimento sulle bande basse è una stima qualitativa.</p>
       </div>
@@ -317,16 +317,19 @@ function hopMax(h) { return 2 * RE * Math.acos(RE / (RE + h)) * 0.97; }
 function secMulti(D, h) { const n = Math.max(1, Math.ceil(D / hopMax(h))); return secPhi(D / n, h); }
 const hmFromM = m => m ? 1490 / m - 176 : 300;  // Shimazaki (approssimata)
 
-// s = {fof2, muf (MUF3000), m, hmf2}
+// MUF secondo ITU-R P.1240-2 (dal 14/12/2026): MUF di base F2 della Raccomandazione moltiplicata per Rop = 1,1.
+// Scelta confrontando un mese di percorsi WSPR italiani (13/11-13/12/2026): la secante usata prima era troppo prudente
+// sulle distanze brevi (40 m di giorno, 80 m di notte). A 0 km la MUF di base vale foF2 + fH/2 (componente straordinaria).
+const ROP = 1.1, FH = 1.1;   // rapporto MUF operativa / MUF di base; girofrequenza a 300 km sull'Italia (MHz)
 function mufAt(D, s) {
   if (!s || !s.fof2) return null;
-  const muf3 = s.muf || (s.m ? s.fof2 * s.m : null);
-  if (!muf3) return null;
-  const hv = Math.max((s.hmf2 || hmFromM(s.m)) + 40, 240); // altezza virtuale efficace
-  const s3 = secMulti(3000, hv), sD = secMulti(D, hv);
-  const c = muf3 / (s.fof2 * s3);
-  const w = Math.min(1, Math.max(0, (sD - 1) / (s3 - 1)));
-  return s.fof2 * sD * (1 + (c - 1) * w);
+  const M = s.m || (s.muf ? s.muf / s.fof2 : null); if (!M) return null;
+  const x = s.foe && s.foe > 0.3 ? Math.max(2, s.fof2 / s.foe) : 4;
+  const B = M - 0.124 + (M * M - 4) * (0.0215 + 0.005 * Math.sin(7.854 / x - 1.9635));
+  const dmax = Math.min(4000, 4780 + (12610 + 2140 / x ** 2 - 49720 / x ** 4 + 688900 / x ** 6) * (1 / B - 0.303));
+  const C = d => { const Z = 1 - 2 * d / dmax; return 0.74 - 0.591 * Z - 0.424 * Z ** 2 - 0.090 * Z ** 3 + 0.088 * Z ** 4 + 0.181 * Z ** 5 + 0.096 * Z ** 6; };
+  const n = Math.max(1, Math.ceil(D / dmax)), d = D / n;   // oltre dmax: più salti uguali
+  return ROP * ((1 + C(d) / C(3000) * (B - 1)) * s.fof2 + FH / 2 * (1 - d / dmax));
 }
 function mufEs(D, ftes) { if (!ftes) return null; const h = 110; return ftes * secMulti(D, h); }
 
