@@ -18,3 +18,5 @@ utc,fonte,evento
 2026-12-10T20:06:05Z,sp044,nessuna foF2 nell'ultima ora (ultima: 2026-12-10T18:45:00Z)
 2026-12-12T16:06:16Z,wspr,wspr.live non disponibile: fetch failed (si riprova al giro successivo)
 2026-12-12T17:06:03Z,noaa,brillamenti non disponibili: Unexpected non-whitespace character after JSON at position 420
+2026-12-13T11:06:07Z,sp044,nessuna foF2 nell'ultima ora (ultima: 2026-12-13T09:35:00Z)
+2026-12-13T11:06:07Z,sp044,nessuna misura nuova dall'INGV
