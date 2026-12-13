@@ -473,7 +473,7 @@ function render(st, recs, kp) {
   $('kpis').innerHTML = [
     kpi('foF2', last ? f1(last.fof2) + ' <small>MHz</small>' : '–', last ? `ore ${hhmm(last.t)} · NVIS fino a ~${f1(last.fof2)} MHz` : ''),
     kpi('MUF(3000)F2', last && last.muf ? f1(last.muf) + ' <small>MHz</small>' : '–', 'massima frequenza utile a 3000 km'),
-    kpi('MUF 1000 km', muf1000 ? f1(muf1000) + ' <small>MHz</small>' : '–', 'stima dalla secante calibrata'),
+    kpi('MUF 1000 km', muf1000 ? f1(muf1000) + ' <small>MHz</small>' : '–', 'stima ITU-R P.1240 (MUF operativa)'),
     kpi('Scarto dalla mediana', dev == null ? '–' : (dev > 0 ? '+' : '') + dev.toFixed(0) + '%', last && last.med ? `mediana 27 gg: ${f1(last.med)} MHz` : '', dev == null ? '' : dev >= 0 ? 'up' : 'down'),
     kpi('E sporadico (ftEs)', lastEs ? f1(lastEs.ftes) + ' <small>MHz</small>' : '–', lastEs ? `MUF Es 2000 km ≈ ${f1(mufEs(2000, lastEs.ftes))} MHz` : 'nessuno strato Es rilevante'),
     kpi('Indice Kp (NOAA)', kpNow ? kpNow.kp.toFixed(1) : '–', kpMax != null ? `max previsto 24 h: ${kpMax.toFixed(1)}` : 'dato non disponibile', kpNow && kpNow.kp >= 5 ? 'down' : ''),
@@ -722,11 +722,22 @@ async function renderImages(st) {
 let kpCache = null, kpTime = 0, busy = false;
 async function update(full) {
   if (busy) return; busy = true;
-  const st = $('station').value;
+  let st = $('station').value, avviso = '';
   $('status').textContent = 'Aggiornamento…';
   try {
     if (full) delete store[st];
-    const [recs, kp] = await Promise.all([loadStation(st), (Date.now() - kpTime > 30 * 60e3) ? loadKp() : Promise.resolve(kpCache)]);
+    const kpP = (Date.now() - kpTime > 30 * 60e3) ? loadKp() : Promise.resolve(kpCache);
+    // se la ionosonda scelta non ha dati (file mancante o vuoto), si passa da soli alla prima che risponde (dal 14/12/2026)
+    let recs;
+    try { recs = await loadStation(st); if (!recs || !recs.length) throw new Error('nessun dato'); }
+    catch (e0) {
+      let ok = null;
+      for (const k of Object.keys(STATIONS).filter(k => k !== st)) { try { const r = await loadStation(k); if (r && r.length) { recs = r; ok = k; break; } } catch (e) {} }
+      if (!ok) throw e0;
+      avviso = `${STATIONS[st].name}: dati momentaneamente non disponibili, mostrata ${STATIONS[ok].name}.`;
+      st = ok; $('station').value = ok;
+    }
+    const kp = await kpP;
     if (kp !== kpCache) { kpCache = kp; kpTime = Date.now(); }
     render(st, recs, kpCache);
     if (full) renderImages(st);
@@ -735,6 +746,7 @@ async function update(full) {
       const fresco = Date.now() - dataUpdated < 3600e3;
       $('status').innerHTML = `<b style="color:${fresco ? 'var(--open)' : '#fff'}" title="${fresco ? 'Dati scaricati nell’ultima ora' : 'Dati scaricati più di un’ora fa'}">Dati scaricati dall'INGV alle ${hhmm(dataUpdated)}</b><br>la pagina ricontrolla ogni ${CFG.refreshMin} min<span id="utenti">${utentiTxt}</span>`;
     } else $('status').textContent = `Aggiornato alle ${hhmm(Date.now())} · prossimo aggiornamento tra ${CFG.refreshMin} min`;
+    if (avviso) $('status').insertAdjacentHTML('beforeend', `<br><span style="color:var(--marg)">${avviso}</span>`);
   } catch (e) {
     $('status').textContent = 'Errore nel caricamento dei dati INGV (' + e.message + '). Nuovo tentativo tra poco.';
     if (CFG.staticData) $('status').textContent += ' Se la pagina è appena stata pubblicata, controllare che l’azione “Aggiorna dati INGV” su GitHub sia stata eseguita almeno una volta.';
