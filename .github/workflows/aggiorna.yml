@@ -38,6 +38,11 @@ jobs:
                    img/obl-Rocca.png img/obl-Aquila.png img/obl-Duronia.png img/obl-CTesino.png img/obl-Lampedusa.png; do
             curl -fsS --max-time 20 "$BASE/$f" -o "data/$f" || rm -f "data/$f"
           done
+          # un file recuperato vuoto o non valido verrebbe ripubblicato tale e quale: si scarta (dal 14/12/2026)
+          for f in data/*.json data/img/meta.json; do
+            [ -f "$f" ] || continue
+            node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "$f" 2>/dev/null || { echo "::warning title=Dato recuperato non valido::$f vuoto o non valido, scartato"; rm -f "$f"; }
+          done
 
       - name: Scarica dati e ionogrammi dall'INGV
         run: node scripts/fetch-ingv.mjs
