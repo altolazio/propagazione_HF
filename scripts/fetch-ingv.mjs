@@ -108,6 +108,11 @@ for (const rx of OBLIQUE) {
   }
   console.log('obliquo', rx, saved ? meta[`obl-${rx}`] : 'non disponibile');
 }
+// immagini del Sole (NASA/SDO, 512 px): copiate sul nostro sito, che le serve più in fretta (dal 15/12/2026)
+for (const f of ['HMIIC', '0193']) {
+  try { if (await saveImage(`https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_${f}.jpg`, `sole-${f}.jpg`)) meta[`sole-${f}`] = new Date().toISOString(); }
+  catch (e) { console.error('img sole', f, e.message); }
+}
 await writeFile(`${OUT}/img/meta.json`, JSON.stringify(meta));
 // INGV che non risponde (es. HTTP 502): si pubblicano gli ultimi dati recuperati dal sito e il giro prosegue
 // (WSPR, cluster, ionogrammi obliqui, archivio). Errore, e quindi mail di GitHub, solo se mancano del tutto i dati
