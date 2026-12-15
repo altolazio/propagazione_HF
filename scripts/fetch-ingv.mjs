@@ -110,8 +110,12 @@ for (const rx of OBLIQUE) {
 }
 // immagini del Sole (NASA/SDO, 512 px): copiate sul nostro sito, che le serve più in fretta (dal 15/12/2026)
 for (const f of ['HMIIC', '0193']) {
-  try { if (await saveImage(`https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_${f}.jpg`, `sole-${f}.jpg`)) meta[`sole-${f}`] = new Date().toISOString(); }
-  catch (e) { console.error('img sole', f, e.message); }
+  const url = `https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_${f}.jpg`;
+  try {
+    const r = await get(url, 30000, 2), tipo = r.headers.get('content-type') || '';
+    if (r.ok && /^image\//.test(tipo)) { await writeFile(`${OUT}/img/sole-${f}.jpg`, Buffer.from(await r.arrayBuffer())); meta[`sole-${f}`] = new Date().toISOString(); }
+    else console.log(`::warning title=Immagine del Sole non copiata::${f}: HTTP ${r.status}, ${tipo}`);
+  } catch (e) { console.log(`::warning title=Immagine del Sole non copiata::${f}: ${e.message}${e.cause ? ' (' + e.cause.code + ')' : ''}`); }
 }
 await writeFile(`${OUT}/img/meta.json`, JSON.stringify(meta));
 // INGV che non risponde (es. HTTP 502): si pubblicano gli ultimi dati recuperati dal sito e il giro prosegue
