@@ -635,7 +635,9 @@ async function drawSole(el, stretto) {
     try { const r = await fetch('https://services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json'); soleCache.x = (await r.json())[0]; } catch (e) {}
     soleT = Date.now();
   }
-  const d = soleCache.d, x = soleCache.x, img = (f, cap) => `<figure style="margin:0"><img src="https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_${f}.jpg?v=${Math.floor(Date.now() / 3600e3)}" alt="${cap}" loading="lazy"><figcaption>${cap}</figcaption></figure>`;
+  const d = soleCache.d, x = soleCache.x, sdo = (f, px) => `https://sdo.gsfc.nasa.gov/assets/img/latest/latest_${px}_${f}.jpg?v=${Math.floor(Date.now() / 3600e3)}`,
+    // copia sul nostro sito (più veloce); se manca si va alla NASA; il clic apre la versione a 1024 px della NASA
+    img = (f, cap) => `<figure style="margin:0"><img src="${CFG.dataDir}img/sole-${f}.jpg?v=${Math.floor(Date.now() / 900e3)}" data-grande="${sdo(f, 1024)}" onerror="this.onerror=null;this.src='${sdo(f, 512)}'" alt="${cap}"><figcaption>${cap}</figcaption></figure>`;
   const liv = (v, sogl, txt) => { for (let i = 0; i < sogl.length; i++) if (v < sogl[i]) return txt[i]; return txt.at(-1); };
   let t = '';
   if (d) {
@@ -765,6 +767,7 @@ $('reload').addEventListener('click', () => { update(false); renderImages($('sta
   const apri = e => {
     const img = e.target.closest('img'); if (!img || !img.naturalWidth) return;
     zi.src = img.currentSrc || img.src; zi.alt = img.alt;
+    if (img.dataset.grande) { const g = new Image(); g.onload = () => { if (z.classList.contains('on')) zi.src = g.src; }; g.src = img.dataset.grande; }   // Sole: dettaglio a 1024 px appena arriva
     cap.textContent = img.closest('figure')?.querySelector('figcaption')?.textContent || '';
     z.classList.add('on'); z.scrollTop = 0; document.body.style.overflow = 'hidden';
   };
