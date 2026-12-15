@@ -35,7 +35,8 @@ jobs:
           mkdir -p data/img
           BASE="${{ steps.pages.outputs.base_url }}/data"
           for f in rm041.json sp044.json ro041.json gm037d.json cluster.json img/meta.json img/vert-rm041.gif img/vert-sp044.gif \
-                   img/obl-Rocca.png img/obl-Aquila.png img/obl-Duronia.png img/obl-CTesino.png img/obl-Lampedusa.png; do
+                   img/obl-Rocca.png img/obl-Aquila.png img/obl-Duronia.png img/obl-CTesino.png img/obl-Lampedusa.png \
+                   img/sole-HMIIC.jpg img/sole-0193.jpg; do
             curl -fsS --max-time 20 "$BASE/$f" -o "data/$f" || rm -f "data/$f"
           done
           # un file recuperato vuoto o non valido verrebbe ripubblicato tale e quale: si scarta (dal 14/12/2026)
