@@ -229,7 +229,7 @@ function boxCluster(c, banda, A, B) {
     righe.push(`<li>Spot SSB ${zone} su <b>${banda}</b>: <b>${tra.length}</b>${es ? ' – ' + es : ''}.</li>`);
     const suB = sp.filter(s => s.b === banda);
     const cnt = {}; for (const s of suB) for (const a of new Set([s.ade, s.adx].filter(Boolean))) cnt[a] = (cnt[a] || 0) + 1;
-    const det = Object.entries(cnt).sort((x, y) => y[1] - x[1]).map(([a, n]) => `${a === 'S' ? 'IS0' : a} ×${n}`).join(', ');
+    const det = Object.entries(cnt).sort((x, y) => y[1] - x[1]).map(([a, n]) => `${a === 'S' ? 'IS0' : 'Z' + a}=${n}`).join(', ');
     righe.push(`<li>Spot SSB con stazioni italiane su <b>${banda}</b>: <b>${suB.length}</b>${det ? ` (per call area: ${det})` : ''}.</li>`);
   }
   const perB = {}; for (const s of sp) if (s.b !== banda) perB[s.b] = (perB[s.b] || 0) + 1;
