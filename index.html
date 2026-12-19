@@ -126,7 +126,7 @@
   <section class="grid two" style="margin-top:12px">
     <div class="card">
       <h2>Situazione bande radioamatoriali HF attuali:<br><span style="font-weight:500">distanza del collegamento radio</span></h2>
-      <p class="note" style="margin-top:0">Distanza tra le due stazioni (esempi da Roma). Il calcolo vale per la ionosfera a metà strada: per collegamenti verso nord scegliete La Spezia, verso sud Gibilmanna.</p>
+      <p class="note" style="margin-top:0">Distanza tra le due stazioni. I valori si riferiscono a collegamenti con il <b>punto medio vicino alla ionosonda scelta</b>: per un collegamento conta la ionosfera a metà strada. Per collegamenti verso nord scegliete La Spezia, verso sud Gibilmanna.</p>
       <div id="bands"></div>
       <div class="legend">
         <span><i style="background:var(--open)"></i>aperta (sotto FOT)</span>
@@ -211,11 +211,12 @@ const BANDS = [
   ['160 m',1.85],['80 m',3.65],['60 m',5.35],['40 m',7.1],['30 m',10.12],['20 m',14.15],
   ['17 m',18.1],['15 m',21.2],['12 m',24.94],['10 m',28.5],['6 m',50.2]];
 const DISTS = [
-  { d: 150,  lab: 'NVIS 0–300 km', sub: 'Lazio e regioni vicine' },
-  { d: 500,  lab: '500 km',  sub: 'es. Roma–Milano, Roma–Palermo' },
-  { d: 1000, lab: '1000 km', sub: 'es. Roma–Parigi, Roma–Berlino' },
-  { d: 2000, lab: '2000 km', sub: 'es. Roma–Lisbona, Roma–Stoccolma' },
-  { d: 3000, lab: '3000 km', sub: 'es. Roma–Canarie (un solo salto)' },
+  // dal 19/12/2026 senza esempi di città: i valori valgono per collegamenti con il punto medio vicino alla ionosonda scelta
+  { d: 150,  lab: 'NVIS 0–300 km', sub: 'zona della ionosonda' },
+  { d: 500,  lab: '500 km',  sub: '' },
+  { d: 1000, lab: '1000 km', sub: '' },
+  { d: 2000, lab: '2000 km', sub: '' },
+  { d: 3000, lab: '3000 km', sub: 'un solo salto' },
 ];
 const FIELDS = 'dt,fof2,muf3000f2,m3000f2,aip_foe,ftes,h_es,aip_hmf2,fof2_med_27_days';
 const Q = 15 * 60e3, H = 3600e3;
@@ -481,7 +482,7 @@ function render(st, recs, kp) {
 
   // Tabella bande
   if (last) {
-    let h = '<table><tr><th class="l">Banda</th>' + DISTS.map(d => `<th style="white-space:nowrap">${d.lab}<br><span style="font-weight:400;font-size:11px;white-space:normal;display:inline-block;line-height:1.25">${d.sub}</span></th>`).join('') + '</tr>';
+    let h = '<table><tr><th class="l">Banda</th>' + DISTS.map(d => `<th style="white-space:nowrap">${d.lab}${d.sub ? `<br><span style="font-weight:400;font-size:11px;white-space:normal;display:inline-block;line-height:1.25">${d.sub}</span>` : ''}</th>`).join('') + '</tr>';
     h += `<tr><td class="l note">MUF</td>${DISTS.map(d => `<td class="note">${f1(mufAt(d.d, last))} MHz</td>`).join('')}</tr>`;
     for (const [n, f] of BANDS) {
       h += `<tr><td class="l"><b>${n}</b></td>` + DISTS.map(d => { const s = bandState(f, d.d, Object.assign({}, last, { ftes: lastEs ? lastEs.ftes : null })); return `<td><span class="cell s-${s}">${STATE_TXT[s]}</span></td>`; }).join('') + '</tr>';
