@@ -625,7 +625,7 @@ async function drawWspr(t0, t1, now, W, ml, mr) {
 }
 
 /* ================= IL SOLE ADESSO (immagini NASA/SDO e GOES/SUVI copiate sul sito da sole.py, dati NOAA SWPC letti dal browser) ================= */
-let soleCache = null, soleT = 0, ventoCache = null, ventoT = 0;
+let soleCache = null, soleT = 0, ventoCache = null, ventoT = 0, soleGuida = false;
 async function drawSole(el, stretto) {
   if (!el) return;
   if (!soleCache || Date.now() - soleT > 30 * 60e3) {
@@ -663,11 +663,24 @@ async function drawSole(el, stretto) {
       : liv(w.v, [400, 600], ['vento calmo: nessun effetto atteso', 'vento sostenuto: disturbo lieve possibile se il Bz gira a sud', 'vento veloce: disturbo geomagnetico probabile, soprattutto se il Bz gira a sud']);
     t += `<tr><td>Vento solare<br><span class="note">misurato in L1 alle ${hhmm(w.t)}</span></td><td><b>${Math.round(w.v)} km/s</b><br><span class="note">Bz ${w.bz > 0 ? '+' : w.bz < 0 ? '−' : ''}${String(Math.abs(w.bz)).replace('.', ',')} nT</span></td><td>${testo} · <b style="color:var(--marg)">arriva sulla Terra tra circa ${arrivo} min</b></td></tr>`;
   }
+  const aperto = soleGuida;   // il riquadro si ridisegna ogni 15 min: la spiegazione resta aperta se l'utente l'ha aperta
   el.innerHTML = '<h3 style="margin:0 0 6px;font-size:15px">Il Sole adesso</h3>' +
     `<div style="display:grid;grid-template-columns:${stretto ? '1fr' : 'minmax(0,360px) 1fr'};gap:14px;align-items:start">` +
     `<div class="sole-img">${img('macchie', N + 'sdo-hmii/latest.jpg', 'https://sdo.gsfc.nasa.gov/assets/img/latest/latest_1024_HMIIC.jpg', 'Macchie solari (luce visibile)')}${img('corona', N + 'suvi/primary/195/latest.png', N + 'suvi/primary/195/latest.png', 'Corona e brillamenti (ultravioletto)')}</div><div>` +
     (t ? `<table class="sole-t" style="margin-top:0">${t}</table>` : '<p class="note">Dati solari NOAA non disponibili in questo momento.</p>') +
-    '</div></div><p class="note" style="margin:8px 0 0">Più macchie e flusso alto = ionosfera più carica e bande alte più aperte. I brillamenti forti possono invece “spegnere” per minuti le HF di giorno. Il vento solare misurato nel punto L1 (a 1,5 milioni di km, satelliti SOLAR-1, IMAP o ACE) anticipa di circa un’ora le tempeste geomagnetiche: conta soprattutto il Bz, il campo magnetico orientato a sud (negativo). Cliccare sulle immagini per ingrandirle. Immagini NASA/SDO (macchie) e NOAA GOES/SUVI (corona), dati NOAA SWPC.</p>';
+    '</div></div><p class="note" style="margin:8px 0 0">Più macchie e flusso alto = ionosfera più carica e bande alte più aperte. I brillamenti forti possono invece “spegnere” per minuti le HF di giorno. Il vento solare misurato nel punto L1 (a 1,5 milioni di km, satelliti SOLAR-1, IMAP o ACE) anticipa di circa un’ora le tempeste geomagnetiche: conta soprattutto il Bz, il campo magnetico orientato a sud (negativo). Cliccare sulle immagini per ingrandirle. Immagini NASA/SDO (macchie) e NOAA GOES/SUVI (corona), dati NOAA SWPC.</p>' +
+    `<details class="sole-guida" style="margin-top:8px"${aperto ? ' open' : ''}><summary>Come leggere i dati del Sole</summary><div class="note" style="margin-top:8px;font-size:13px">` +
+    '<p><b>Perché il Sole conta.</b> Lo strato F2, quello che riflette le HF, è tenuto in vita dalla radiazione ultravioletta ed X del Sole. Più il Sole è attivo, più la ionosfera è carica e più alta è la frequenza riflessa (foF2, MUF). L’attività segue un ciclo di circa 11 anni.</p>' +
+    '<p><b>Le due immagini.</b> A sinistra il Sole in luce visibile: le <b>macchie</b> scure sono le zone attive. A destra la corona nell’ultravioletto (195 Å): le zone <b>chiare</b> sono le regioni attive, dove nascono i brillamenti; le zone <b>scure</b> sono i buchi coronali, da cui esce vento solare veloce che raggiunge la Terra 2–4 giorni dopo che il buco è passato al centro del disco.</p>' +
+    '<p><b>Numero di Wolf e flusso solare (SFI).</b> Il numero di Wolf conta macchie e gruppi di macchie; il flusso a 10,7 cm misura l’emissione radio del Sole, che segue da vicino l’ultravioletto che carica la ionosfera. Sono valori del giorno precedente e cambiano lentamente: indicano il “livello di fondo” delle bande alte.</p>' +
+    '<p><b>Brillamenti e raggi X.</b> Le classi A, B, C, M, X sono su <b>scala logaritmica</b>: ogni classe è 10 volte più intensa della precedente (un M1 vale 10 C1, un X1 vale 10 M1). Un brillamento M o X carica lo strato D sul lato illuminato della Terra e assorbe le HF (fadeout): colpisce prima le frequenze basse, arriva dopo 8 minuti (alla velocità della luce) e dura da minuti a un’ora. Di notte non ha effetto.</p>' +
+    '<p><b>Vento solare.</b> Il flusso di particelle che esce dal Sole viene misurato nel punto L1, a 1,5 milioni di km da noi, circa un’ora prima che arrivi sulla Terra (a 300 km/s ci mette circa 80 minuti, a 650 km/s circa 40).</p>' +
+    '<p><b>Il Bz.</b> È la componente <b>nord-sud</b> del campo magnetico portato dal vento solare (campo magnetico interplanetario), misurata rispetto all’asse magnetico della Terra, in nanotesla (nT). Il campo magnetico terrestre, sul lato rivolto al Sole, punta verso nord: con <b>Bz positivo</b> (verso nord) i due campi sono paralleli, il nostro fa da scudo e il vento solare scivola attorno alla Terra; con <b>Bz negativo</b> (verso sud) i due campi sono opposti e si “agganciano” (riconnessione magnetica): la magnetosfera si apre, entrano energia e particelle e arrivano tempesta geomagnetica e aurore.</p>' +
+    '<p><b>Effetti sulle HF</b> quando il Bz resta negativo per ore, soprattutto con vento veloce: la foF2 cala, a volte per uno o due giorni, e le bande alte chiudono prima; i percorsi alle alte latitudini (verso nord, Scandinavia, Nord America) peggiorano per l’assorbimento; di notte 80 e 40 m possono diventare rumorosi o instabili. <b>Come leggerlo:</b> fra 0 e −5 nT niente di particolare; fra −5 e −10 nT possibile disturbo; sotto −10 nT <b>per ore</b> tempesta probabile. Conta la durata, non il picco di un minuto.</p>' +
+    '<p><b>Tempeste geomagnetiche e Kp.</b> Il Kp (avvisi in alto) misura la tempesta quando è già in corso. Nelle ore e nei giorni successivi la foF2 può calare, le bande alte chiudono prima, i percorsi verso nord peggiorano e di notte 80 e 40 m diventano instabili. Il modello della pagina se ne accorge dalle misure delle ionosonde, ma non può prevederne l’inizio.</p>' +
+    '<p><b>In sintesi, i tempi:</b> brillamento → effetto sulle HF dopo 8 minuti; espulsione di massa coronale (CME) → arriva in 1–3 giorni; vento solare misurato in L1 → arriva in circa un’ora; Kp → la tempesta è in corso.</p>' +
+    '</div></details>';
+  el.querySelector('details.sole-guida').addEventListener('toggle', e => { soleGuida = e.target.open; });
 }
 
 /* ================= CONFRONTO STAZIONI ================= */
