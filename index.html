@@ -28,6 +28,7 @@
   header p.disclaimer{color:var(--ink);font-size:14px;margin:4px 0 2px}
   header .brand{color:#c2570c;font-weight:700;text-decoration:none}
   header a.brand:hover{text-decoration:underline}
+  header p.orario{margin-top:4px}.tzbtn{background:none;border:1px solid var(--line);border-radius:12px;padding:1px 9px;color:var(--ink);font:inherit;font-size:12px;cursor:pointer;margin-left:2px}.tzbtn:hover{border-color:var(--mute)}
   @media all{header .brand{color:#fb923c}}
   th.nvis,td.nvis{background:#e5f4e4;color:#14532d;font-weight:700}
   @media all{th.nvis,td.nvis{background:#163a24;color:#86efac}}
@@ -89,6 +90,7 @@
     <h1>Progetto sperimentale di previsione della propagazione radio nelle bande radioamatoriali HF</h1>
     <p class="disclaimer">Elaborazione dati automatica, in via sperimentale, non a cura di I.N.G.V. ma da modello elaborato con I.A. <a class="brand" href="https://www.arialtolazio.it" target="_blank" rel="noopener" title="Sito della Sezione A.R.I. Alto Lazio (si apre in una nuova finestra)">Progetto della sez. A.R.I. Alto Lazio</a> · <a class="brand" href="https://www.arialtolazio.it" target="_blank" rel="noopener" title="Sito della Sezione A.R.I. Alto Lazio (si apre in una nuova finestra)">www.arialtolazio.it</a></p>
     <p>Dati in tempo reale delle ionosonde INGV di Roma, La Spezia e Gibilmanna · previsione a 24 ore · <a class="brand" href="http://www.eswua.ingv.it/" target="_blank" rel="noopener" title="Servizio eSWua dell'INGV, fonte dei dati delle ionosonde (si apre in una nuova finestra)">www.eswua.ingv.it</a> · aggiornamento automatico</p>
+    <p class="orario" id="orario"></p>
   </header>
 
   <div class="bar">
@@ -111,7 +113,7 @@
   </section>
 
   <section class="card" style="margin-top:12px;position:relative">
-    <h2>foF2 e MUF(3000) – ultime 24 h e previsione prossime 24 h <span style="font-weight:400;font-size:13px;color:var(--mute)">(passare il mouse o toccare il grafico per visualizzare i dati)</span></h2>
+    <h2>foF2 e MUF(3000) – ultime 24 h e previsione prossime 24 h (ore <span class="tzlab">UTC</span>) <span style="font-weight:400;font-size:13px;color:var(--mute)">(passare il mouse o toccare il grafico per visualizzare i dati)</span></h2>
     <div id="chart"></div>
     <div class="tip" id="tip"></div>
     <div class="legend">
@@ -227,8 +229,10 @@ const useProxy = () => CFG.forceProxy || location.protocol === 'https:';
 const via = u => useProxy() ? CFG.proxy + '?u=' + encodeURIComponent(u) : u;
 const pad = n => String(n).padStart(2, '0');
 const fmtUT = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:00`;
-const hhmm = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
-const quando = s => { const ms = Date.parse(s); if (!isFinite(ms)) return ''; const g = v => new Date(v).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' }); const d = g(ms); return (d === g(Date.now()) ? '' : d === g(Date.now() - 864e5) ? 'ieri ' : 'il ' + new Date(ms).toLocaleDateString('it-IT', { day: 'numeric', month: 'numeric', timeZone: 'Europe/Rome' }) + ' ') + 'alle ' + hhmm(ms); }; // data del brillamento: oggi, ieri o giorno/mese
+let ORARIO_UTC = true;   // orari in UTC (predefinito) o in ora italiana: lo imposta l'interruttore in testata, fuori dal blocco del modello (dal 21/12/2026)
+const oraTZ = () => ORARIO_UTC ? 'UTC' : 'Europe/Rome', oraZona = () => ORARIO_UTC ? 'UTC' : 'ora it.';
+const hhmm = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: oraTZ() });
+const quando = s => { const ms = Date.parse(s); if (!isFinite(ms)) return ''; const g = v => new Date(v).toLocaleDateString('it-IT', { timeZone: oraTZ() }); const d = g(ms); return (d === g(Date.now()) ? '' : d === g(Date.now() - 864e5) ? 'ieri ' : 'il ' + new Date(ms).toLocaleDateString('it-IT', { day: 'numeric', month: 'numeric', timeZone: oraTZ() }) + ' ') + 'alle ' + hhmm(ms) + ' ' + oraZona(); }; // data del brillamento: oggi, ieri o giorno/mese
 const hhmmUT = t => { const d = new Date(t); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); };
 const num = v => (v === null || v === undefined || v === '' || isNaN(+v)) ? null : +v;
 const pos = v => { const x = num(v); return x && x > 0 ? x : null; };
@@ -432,6 +436,24 @@ function forecast(recs, bt) {
 
 /* ================= RENDER ================= */
 // (fuori dal blocco del modello: scripts/archivio.mjs esegue in Node solo il codice tra CONFIGURAZIONE e RENDER)
+// Interruttore orari UTC / ora italiana (dal 21/12/2026): UTC predefinito, la scelta resta salvata nel browser
+try { ORARIO_UTC = localStorage.getItem('orario') !== 'it'; } catch (e) {}
+window.PHF_ORARIO = { utc: ORARIO_UTC };   // letto anche da collegamento.js
+function testataOrario() {
+  const el = $('orario');
+  if (el) el.innerHTML = ORARIO_UTC
+    ? 'Orari in <b>UTC</b> · ora italiana = UTC+1 (UTC+2 con l’ora legale) <button type="button" class="tzbtn">mostra in ora italiana</button>'
+    : 'Orari in <b>ora italiana</b> <button type="button" class="tzbtn">mostra in UTC</button>';
+  document.querySelectorAll('.tzlab').forEach(x => { x.textContent = oraZona(); });
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.tzbtn')) return;
+  ORARIO_UTC = !ORARIO_UTC; window.PHF_ORARIO.utc = ORARIO_UTC;
+  try { localStorage.setItem('orario', ORARIO_UTC ? 'utc' : 'it'); } catch (e) {}
+  testataOrario(); update(false); renderImages($('station').value);
+  window.dispatchEvent(new Event('phf-orario'));   // calcolatore QSO e modalità contest
+});
+testataOrario();
 // Contatore anonimo (VPS della Sezione): un segnale vuoto all'apertura e ogni 15 min, nessun cookie né identificativo
 const CONTATORE = 'https://contatore.arialtolazio.it';
 let utentiTxt = '';
@@ -451,7 +473,7 @@ function render(st, recs, kp) {
   const last = [...recs].reverse().find(r => r.fof2);
   const alerts = [];
   if (!recs.length) { $('alerts').innerHTML = `<div class="warn">Nessun dato ricevuto dalla ionosonda di ${STATIONS[st].name} negli ultimi giorni. La stazione potrebbe essere ferma: provate l'altra ionosonda.</div>`; $('kpis').innerHTML = ''; return; }
-  if (!last || Date.now() - last.t > 1.5 * H) alerts.push(`Ultimo valore di foF2 disponibile: ${last ? hhmm(last.t) + ' (ora italiana)' : 'nessuno'}. La ionosonda potrebbe non aggiornare o la traccia F2 non è scalabile (assorbimento, spread-F): la previsione usa la mediana.`);
+  if (!last || Date.now() - last.t > 1.5 * H) alerts.push(`Ultimo valore di foF2 disponibile: ${last ? hhmm(last.t) + ' ' + oraZona() : 'nessuno'}. La ionosonda potrebbe non aggiornare o la traccia F2 non è scalabile (assorbimento, spread-F): la previsione usa la mediana.`);
 
   const bt = backtest(recs);
   const fc = forecast(recs, bt);
@@ -472,7 +494,7 @@ function render(st, recs, kp) {
   const muf1000 = last ? mufAt(1000, last) : null;
   const kpi = (lab, val, sub, cls = '') => `<div class="card kpi"><div class="lab">${lab}</div><div class="val ${cls}">${val}</div><div class="sub">${sub}</div></div>`;
   $('kpis').innerHTML = [
-    kpi('foF2', last ? f1(last.fof2) + ' <small>MHz</small>' : '–', last ? `ore ${hhmm(last.t)} · NVIS fino a ~${f1(last.fof2)} MHz` : ''),
+    kpi('foF2', last ? f1(last.fof2) + ' <small>MHz</small>' : '–', last ? `ore ${hhmm(last.t)} ${oraZona()} · NVIS fino a ~${f1(last.fof2)} MHz` : ''),
     kpi('MUF(3000)F2', last && last.muf ? f1(last.muf) + ' <small>MHz</small>' : '–', 'massima frequenza utile a 3000 km'),
     kpi('MUF 1000 km', muf1000 ? f1(muf1000) + ' <small>MHz</small>' : '–', 'stima ITU-R P.1240 (MUF operativa)'),
     kpi('Scarto dalla mediana', dev == null ? '–' : (dev > 0 ? '+' : '') + dev.toFixed(0) + '%', last && last.med ? `mediana 27 gg: ${f1(last.med)} MHz` : '', dev == null ? '' : dev >= 0 ? 'up' : 'down'),
@@ -487,14 +509,14 @@ function render(st, recs, kp) {
     for (const [n, f] of BANDS) {
       h += `<tr><td class="l"><b>${n}</b></td>` + DISTS.map(d => { const s = bandState(f, d.d, Object.assign({}, last, { ftes: lastEs ? lastEs.ftes : null })); return `<td><span class="cell s-${s}">${STATE_TXT[s]}</span></td>`; }).join('') + '</tr>';
     }
-    h += '</table><p class="note">Riferito ai dati delle ' + hhmm(last.t) + ' (ora italiana). Per NVIS una banda è utilizzabile se sta sotto foF2: sopra c’è la zona di silenzio.</p>';
+    h += '</table><p class="note">Riferito ai dati delle ' + hhmm(last.t) + ' ' + oraZona() + '. Per NVIS una banda è utilizzabile se sta sotto foF2: sopra c’è la zona di silenzio.</p>';
     $('bands').innerHTML = '<div style="overflow-x:auto">' + h + '</div>';
   } else $('bands').innerHTML = '<p class="note">Nessun valore di foF2 recente.</p>';
 
   // Previsione oraria
   {
     const bestBand = muf => { let b = null; for (const [n, f] of BANDS) if (f <= CFG.fotFactor * muf) b = n; return b || '–'; };
-    let h = '<table><tr><th class="l">Ora (IT)</th><th>foF2</th><th>MUF 3000</th><th>MUF 1000</th><th class="nvis">Banda migliore NVIS<br><span style="font-weight:400;font-size:11px">consigliata</span></th><th>…1000 km</th><th>…3000 km</th></tr>';
+    let h = '<table><tr><th class="l">Ora ' + (ORARIO_UTC ? 'UTC' : 'italiana') + '</th><th>foF2</th><th>MUF 3000</th><th>MUF 1000</th><th class="nvis">Banda migliore NVIS<br><span style="font-weight:400;font-size:11px">consigliata</span></th><th>…1000 km</th><th>…3000 km</th></tr>';
     const rows = fc.pts.filter(p => (p.t / Q) % 8 === 0).slice(0, 12); // ogni 2 ore
     for (const p of rows) {
       const s = { fof2: p.fof2, muf: p.muf, m: p.m, hmf2: p.hmf2 };
@@ -562,7 +584,7 @@ function drawChart(recs, fc) {
     let best = null; for (const p of all) if (!best || Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
     if (!best || Math.abs(best.t - t) > H) { tip.style.display = 'none'; cur.setAttribute('opacity', 0); return; }
     cur.setAttribute('x1', X(best.t)); cur.setAttribute('x2', X(best.t)); cur.setAttribute('opacity', .6);
-    tip.innerHTML = `<b>${hhmm(best.t)}</b> IT (${hhmmUT(best.t)} UT) · ${best.kind}<br>foF2 ${f1(best.fof2)} · MUF(3000) ${f1(best.muf)} MHz` + (best.lo ? `<br>fascia ${f1(best.lo)}–${f1(best.hi)}` : '') + `<br><span class="note">mediana foF2 ${f1(best.med)}</span>`;
+    tip.innerHTML = `<b>${hhmm(best.t)} ${oraZona()}</b> · ${best.kind}<br>foF2 ${f1(best.fof2)} · MUF(3000) ${f1(best.muf)} MHz` + (best.lo ? `<br>fascia ${f1(best.lo)}–${f1(best.hi)}` : '') + `<br><span class="note">mediana foF2 ${f1(best.med)}</span>`;
     tip.style.display = 'block';
     const host = $('chart').parentElement.getBoundingClientRect();
     tip.style.left = Math.min(ev.clientX - host.left + 12, host.width - 230) + 'px'; tip.style.top = (ev.clientY - host.top + 12) + 'px';
@@ -581,7 +603,7 @@ async function drawWspr(t0, t1, now, W, ml, mr) {
     try { wsprCache = await caricaWspr(); } catch (e) { wsprCache = null; }
     wsprT = Date.now();
   }
-  const tit = '<h3 style="margin:0 0 4px;font-size:15px">Verifica reale: percorsi radio tra stazioni italiane (rete WSPR, ultime 24 h)</h3>';
+  const tit = `<h3 style="margin:0 0 4px;font-size:15px">Verifica reale: percorsi radio tra stazioni italiane (rete WSPR, ultime 24 h, ore ${oraZona()})</h3>`;
   // su schermi stretti righe e scritte più grandi; la striscia arriva fino ad "adesso", a destra il pannello "Il Sole adesso"
   const sc = Math.min(1, (box.clientWidth || W) / W), stretto = sc < .6, fs = Math.max(11, (stretto ? 6 : 10) / sc), rh = Math.max(15, fs * 1.45), top = 4, yb = top + WSPR_BANDE.length * rh, Hh = yb + fs + 12;
   ml = Math.max(ml, fs * 3.3);
@@ -598,13 +620,13 @@ async function drawWspr(t0, t1, now, W, ml, mr) {
         const x0 = Math.max(ml, X(t)), x1 = Math.min(xn - 2, X(t + H)); if (x1 <= x0) continue;
         const ok = o.ok > 0;
         s += `<rect x="${(x0 + .6).toFixed(1)}" y="${y + 2}" width="${Math.max(1, x1 - x0 - 1.2).toFixed(1)}" height="${rh - 4}" rx="2" fill="${ok ? 'var(--open)' : 'var(--marg)'}" opacity="${ok ? .9 : .55}" style="cursor:pointer" ` +
-          `data-tip="<b>${b} · ${hhmm(t)}–${hhmm(Math.min(t + H, now))}</b> IT<br>${o.n} spot WSPR tra stazioni italiane (fino a ${o.km} km)<br>${ok ? o.ok + ' con segnale sufficiente per SSB a 100 W' : 'solo segnali deboli (sufficienti per i modi digitali)'}<br>migliore: ${o.best > 0 ? '+' : ''}${o.best} dB a 100 W"></rect>`;
+          `data-tip="<b>${b} · ${hhmm(t)}–${hhmm(Math.min(t + H, now))} ${oraZona()}</b><br>${o.n} spot WSPR tra stazioni italiane (fino a ${o.km} km)<br>${ok ? o.ok + ' con segnale sufficiente per SSB a 100 W' : 'solo segnali deboli (sufficienti per i modi digitali)'}<br>migliore: ${o.best > 0 ? '+' : ''}${o.best} dB a 100 W"></rect>`;
       }
     });
     for (let t = Math.ceil(t0 / (3 * H)) * 3 * H; t < now - H / 2; t += 3 * H) s += `<text x="${X(t)}" y="${yb + fs + 6}" text-anchor="middle" style="font-size:${fs}px">${hhmm(t)}</text>`;   // stesse ore del grafico
     s += `<line x1="${xn - 2}" x2="${xn - 2}" y1="${top}" y2="${yb}" stroke="var(--ink)" opacity=".5"/></svg></div><div>` +
       '<div class="legend" style="margin-top:0"><span><i style="background:var(--open)"></i>segnale sufficiente per SSB (stimato a 100 W)</span><span><i style="background:var(--marg);opacity:.6"></i>solo segnali deboli, da modi digitali</span><span><i style="background:transparent;border:1px solid var(--line)"></i>nessuno spot</span></div>' +
-      `<p class="note" style="margin:4px 0 0">Stazioni WSPR italiane automatiche a bassa potenza, collegamenti tra 100 e 1500 km (dati wspr.live / WSPRnet, aggiornati alle ${hhmm(wsprCache.agg)}). Il segnale è riportato a 100 W: con almeno +10 dB su 2,5 kHz un QSO in fonia è normalmente possibile. Le stazioni sono poche: una casella vuota non significa banda chiusa. Passare il mouse o toccare una casella per i dettagli.</p>`;
+      `<p class="note" style="margin:4px 0 0">Stazioni WSPR italiane automatiche a bassa potenza, collegamenti tra 100 e 1500 km (dati wspr.live / WSPRnet, aggiornati alle ${hhmm(wsprCache.agg)} ${oraZona()}). Il segnale è riportato a 100 W: con almeno +10 dB su 2,5 kHz un QSO in fonia è normalmente possibile. Le stazioni sono poche: una casella vuota non significa banda chiusa. Passare il mouse o toccare una casella per i dettagli.</p>`;
     s += '</div>';
   } else s = '<p class="note">Dati WSPR non disponibili in questo momento.</p>';
   box.innerHTML = tit + `<div style="display:grid;grid-template-columns:${stretto ? '1fr' : (xn / W * 100).toFixed(2) + '% 1fr'};gap:14px;align-items:start">${s}</div>` +
@@ -662,7 +684,7 @@ async function drawSole(el, stretto) {
     const testo = w.bz <= -10 ? 'Bz fortemente a sud: tempesta geomagnetica probabile nelle prossime ore (foF2 in calo, bande alte e percorsi verso nord peggiori)'
       : w.bz <= -5 ? `Bz verso sud: possibile disturbo geomagnetico${w.v >= 500 ? ', più probabile con il vento veloce' : ''}`
       : liv(w.v, [400, 600], ['vento calmo: nessun effetto atteso', 'vento sostenuto: disturbo lieve possibile se il Bz gira a sud', 'vento veloce: disturbo geomagnetico probabile, soprattutto se il Bz gira a sud']);
-    t += `<tr><td>Vento solare<br><span class="note">misurato in L1 alle ${hhmm(w.t)}</span></td><td><b>${Math.round(w.v)} km/s</b><br><span class="note">Bz ${w.bz > 0 ? '+' : w.bz < 0 ? '−' : ''}${String(Math.abs(w.bz)).replace('.', ',')} nT</span></td><td>${testo} · <b style="color:var(--marg)">arriva sulla Terra tra circa ${arrivo} min</b></td></tr>`;
+    t += `<tr><td>Vento solare<br><span class="note">misurato in L1 alle ${hhmm(w.t)} ${oraZona()}</span></td><td><b>${Math.round(w.v)} km/s</b><br><span class="note">Bz ${w.bz > 0 ? '+' : w.bz < 0 ? '−' : ''}${String(Math.abs(w.bz)).replace('.', ',')} nT</span></td><td>${testo} · <b style="color:var(--marg)">arriva sulla Terra tra circa ${arrivo} min</b></td></tr>`;
   }
   const aperto = soleGuida;   // il riquadro si ridisegna ogni 15 min: la spiegazione resta aperta se l'utente l'ha aperta
   el.innerHTML = '<h3 style="margin:0 0 6px;font-size:15px">Il Sole adesso</h3>' +
@@ -695,7 +717,7 @@ async function renderItalia(cur) {
   window.IONO_ULTIMI_T = Date.now();
   // previsione delle prossime 24 ore di ogni ionosonda, calcolata solo quando il calcolatore QSO la chiede
   window.IONO_PREV = () => Object.fromEntries(rows.map(([k, recs]) => { try { return [k, recs.length ? forecast(recs, backtest(recs)).pts : []]; } catch (e) { return [k, []]; } }));
-  let h = '<table><tr><th class="l">Ionosonda</th><th>Zona</th><th>Ora (IT)</th><th>foF2</th><th>vs mediana</th><th>MUF 1000 km</th><th>MUF 3000 km</th><th>ftEs / foEs</th></tr>';
+  let h = '<table><tr><th class="l">Ionosonda</th><th>Zona</th><th>Ora ' + (ORARIO_UTC ? 'UTC' : 'italiana') + '</th><th>foF2</th><th>vs mediana</th><th>MUF 1000 km</th><th>MUF 3000 km</th><th>ftEs / foEs</th></tr>';
   for (const [k, recs] of rows) {
     const S = STATIONS[k], last = [...recs].reverse().find(r => r.fof2);
     const old = !last || Date.now() - last.t > 1.5 * H;
@@ -723,7 +745,7 @@ async function renderItalia(cur) {
 function imgWithFallback(cands, alt) {
   const img = new Image(); img.alt = alt; img.loading = 'lazy'; let i = 0;
   img.onerror = () => { i++; if (i < cands.length) img.src = cands[i].src; else img.alt = alt + ' – non disponibile'; };
-  img.onload = () => { const c = img.closest('figure').querySelector('.when'); if (c && cands[i].t) c.textContent = ' · ' + hhmm(cands[i].t); };
+  img.onload = () => { const c = img.closest('figure').querySelector('.when'); if (c && cands[i].t) c.textContent = ' · ' + hhmm(cands[i].t) + ' ' + oraZona(); };
   img.src = cands[0].src; return img;
 }
 async function renderImages(st) {
@@ -777,8 +799,8 @@ async function update(full) {
     renderItalia(st).catch(() => {});
     if (CFG.staticData && dataUpdated) {
       const fresco = Date.now() - dataUpdated < 3600e3;
-      $('status').innerHTML = `<b style="color:${fresco ? 'var(--open)' : '#fff'}" title="${fresco ? 'Dati scaricati nell’ultima ora' : 'Dati scaricati più di un’ora fa'}">Dati scaricati dall'INGV alle ${hhmm(dataUpdated)}</b><br>la pagina ricontrolla ogni ${CFG.refreshMin} min<span id="utenti">${utentiTxt}</span>`;
-    } else $('status').textContent = `Aggiornato alle ${hhmm(Date.now())} · prossimo aggiornamento tra ${CFG.refreshMin} min`;
+      $('status').innerHTML = `<b style="color:${fresco ? 'var(--open)' : '#fff'}" title="${fresco ? 'Dati scaricati nell’ultima ora' : 'Dati scaricati più di un’ora fa'}">Dati scaricati dall'INGV alle ${hhmm(dataUpdated)} ${oraZona()}</b><br>la pagina ricontrolla ogni ${CFG.refreshMin} min<span id="utenti">${utentiTxt}</span>`;
+    } else $('status').textContent = `Aggiornato alle ${hhmm(Date.now())} ${oraZona()} · prossimo aggiornamento tra ${CFG.refreshMin} min`;
     if (avviso) $('status').insertAdjacentHTML('beforeend', `<br><span style="color:var(--marg)">${avviso}</span>`);
   } catch (e) {
     $('status').textContent = 'Errore nel caricamento dei dati INGV (' + e.message + '). Nuovo tentativo tra poco.';

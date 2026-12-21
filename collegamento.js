@@ -217,7 +217,7 @@ async function leggiCluster() {
   } catch { return null; }
 }
 function boxCluster(c, banda, A, B) {
-  const nota = `<p class="cg-small" style="margin:6px 0 0">Solo <b>fonia</b>${c && c.agg ? `, ultimo aggiornamento del cluster <b>${hhmm(c.agg)}</b>` : ''}; call area dedotta dal nominativo. Uno spot non è un QSO: indicativo.</p>`;
+  const nota = `<p class="cg-small" style="margin:6px 0 0">Solo <b>fonia</b>${c && c.agg ? `, ultimo aggiornamento del cluster <b>${hhmm(c.agg)} ${oraZona()}</b>` : ''}; call area dedotta dal nominativo. Uno spot non è un QSO: indicativo.</p>`;
   const tit = '<b>Attività SSB dal DX cluster – ultima ora</b>';
   if (!c || !Array.isArray(c.spot)) return `<div class="cg-cl">${tit}<p class="cg-small" style="margin:4px 0">Dati del cluster non disponibili in questo momento.</p>${nota}</div>`;
   const ora = Date.now(), sp = c.spot.filter(s => s.t >= ora - UN_ORA && s.t <= ora + 5 * 60e3);
@@ -225,7 +225,7 @@ function boxCluster(c, banda, A, B) {
   if (banda) {
     const tra = sp.filter(s => s.b === banda && ((s.ade === A && s.adx === B) || (s.ade === B && s.adx === A)));
     const zone = A === B ? `dentro la ${nomeArea(A)}` : `tra ${nomeArea(A)} e ${nomeArea(B)}`;
-    const es = tra.slice(0, 3).map(s => `${esc(s.de)} ha spottato ${esc(s.dx)} su ${f1(s.f)} kHz alle ${hhmm(s.t)}`).join('; ');
+    const es = tra.slice(0, 3).map(s => `${esc(s.de)} ha spottato ${esc(s.dx)} su ${f1(s.f)} kHz alle ${hhmm(s.t)} ${oraZona()}`).join('; ');
     righe.push(`<li>Spot SSB ${zone} su <b>${banda}</b>: <b>${tra.length}</b>${es ? ' – ' + es : ''}.</li>`);
     const suB = sp.filter(s => s.b === banda);
     const cnt = {}; for (const s of suB) for (const a of new Set([s.ade, s.adx].filter(Boolean))) cnt[a] = (cnt[a] || 0) + 1;
@@ -262,7 +262,7 @@ function boxWspr(w, banda, mid, D0) {
   if (L.length) {   // il percorso più simile al vostro: distanza e punto medio vicini
     const sc = x => Math.abs(x[4] - D0) + distanza([0, ...puntoMedio([0, ...locLL(x[2])], [0, ...locLL(x[3])])], [0, ...mid]);
     const m = L.reduce((u, v) => sc(v) < sc(u) ? v : u);
-    simile = ` – il più simile al vostro: ${esc(m[2])} → ${esc(m[3])}, ${m[4]} km, ${m[5] > 0 ? '+' : ''}${m[5]} dB alle ${hhmm(m[0])}`;
+    simile = ` – il più simile al vostro: ${esc(m[2])} → ${esc(m[3])}, ${m[4]} km, ${m[5] > 0 ? '+' : ''}${m[5]} dB alle ${hhmm(m[0])} ${oraZona()}`;
   }
   return `<div class="cg-cl">${tit}<ul><li>Su <b>${banda}</b>: <b>${L.length}</b> spot, di cui <b>${ok}</b> con segnale sufficiente per SSB${simile}.</li></ul>` +
     '<p class="cg-small" style="margin:4px 0 0">Stazioni automatiche a bassa potenza (wspr.live), segnale riportato a 100 W: da +10 dB su 2,5 kHz la fonia è normalmente possibile. Indicativo.</p></div>';
@@ -366,7 +366,7 @@ function striscia(ore) {
     }
     bande.forEach((n, i) => { const st = o.st ? o.st[n] : null;
       s += `<rect x="${x + 1}" y="${20 + i * rh + 1}" width="${cw - 2}" height="${rh - 2}" rx="2" fill="${st ? COL[st] : 'none'}" stroke="${st ? 'none' : 'var(--line,#dde2e8)'}"><title>${hhmm(o.T)} – ${n}: ${st ? TXT[st] : 'nessun dato'}</title></rect>`; });
-    const h = +new Date(o.T).toLocaleString('it-IT', { hour: '2-digit', hour12: false, timeZone: 'Europe/Rome' });
+    const h = +new Date(o.T).toLocaleString('it-IT', { hour: '2-digit', hour12: false, timeZone: oraTZ() });
     if (k === 0 || h % 3 === 0) s += `<text x="${x + 1}" y="${20 + bande.length * rh + 12}" font-size="9" fill="var(--mute,#5f6b78)">${k === 0 ? 'ora' : String(h).padStart(2, '0')}</text>`;
   });
   bande.forEach((n, i) => s += `<text x="0" y="${20 + i * rh + 11}" font-size="10" fill="var(--mute,#5f6b78)">${n}</text>`);
@@ -376,10 +376,10 @@ function sintesi(ore) {   // es. "40 m dalle 7 alle 18; 80 m dalle 19 alle 6"
   const migl = ore.map(o => { if (!o.st) return null; const ap = ORDINE.filter(n => o.st[n] === 'open'); return ap.length ? ap[ap.length - 1] : null; });
   const out = []; let i = 0;
   while (i < migl.length) { let j = i; while (j + 1 < migl.length && migl[j + 1] === migl[i]) j++;
-    const ora = k => +new Date(ore[k].T).toLocaleString('it-IT', { hour: '2-digit', hour12: false, timeZone: 'Europe/Rome' });
+    const ora = k => +new Date(ore[k].T).toLocaleString('it-IT', { hour: '2-digit', hour12: false, timeZone: oraTZ() });
     if (migl[i]) out.push(`<b>${migl[i]}</b> ${i === 0 ? 'da adesso' : 'dalle ' + ora(i)} ${j === migl.length - 1 ? 'in poi' : 'alle ' + ((ora(j) + 1) % 24)}`);
     i = j + 1; }
-  return out.length ? out.join('; ') + '.' : 'nessuna banda pienamente aperta nelle prossime 24 ore.';
+  return out.length ? out.join('; ') + ` (ore ${oraZona()}).` : 'nessuna banda pienamente aperta nelle prossime 24 ore.';
 }
 
 /* ---------- zona di silenzio e copertura dalla provincia dell'utente ---------- */
@@ -457,7 +457,7 @@ function contestGriglia(C, cw) {
       s += `<rect x="${x + 1}" y="${y + 1}" width="${cw_ - 2}" height="${rh - 2}" rx="2" fill="${col}" fill-opacity="${(0.08 + 0.85 * n[j] / C.n).toFixed(2)}"><title>${hhmm(h ? o.T - H / 2 : o.T)} – ${b}: ${n[j]} province</title></rect>`;
       if (n[j]) s += `<text x="${x + cw_ / 2}" y="${y + 12}" text-anchor="middle" font-size="7.5" fill="#fff" pointer-events="none">${n[j]}</text>`;
     });
-    const hh = +new Date(o.T).toLocaleString('it-IT', { hour: '2-digit', hour12: false, timeZone: 'Europe/Rome' });
+    const hh = +new Date(o.T).toLocaleString('it-IT', { hour: '2-digit', hour12: false, timeZone: oraTZ() });
     if (h === 0 || hh % 3 === 0) s += `<text x="${x + 1}" y="${22 + CB.length * rh + 12}" font-size="9" fill="var(--mute,#5f6b78)">${h ? String(hh).padStart(2, '0') : 'ora'}</text>`;
   });
   CB.forEach(([b], j) => s += `<text x="0" y="${22 + j * rh + 12}" font-size="10" fill="var(--mute,#5f6b78)">${b}</text>`);
@@ -465,12 +465,12 @@ function contestGriglia(C, cw) {
 }
 function contestSintesi(C, cw) {
   const best = C.ore.map((o, h) => { const n = contestConti(C, h, cw), i = n.indexOf(Math.max(...n)); return n[i] ? CB[i][0] : null; });
-  const ora = h => +new Date(C.ore[h].T).toLocaleString('it-IT', { hour: '2-digit', hour12: false, timeZone: 'Europe/Rome' });
+  const ora = h => +new Date(C.ore[h].T).toLocaleString('it-IT', { hour: '2-digit', hour12: false, timeZone: oraTZ() });
   const out = []; let i = 0;
   while (i < 24) { let j = i; while (j + 1 < 24 && best[j + 1] === best[i]) j++;
     if (best[i]) out.push(`<b>${best[i]}</b> ${i === 0 ? 'da adesso' : 'dalle ' + ora(i)} ${j === 23 ? 'in poi' : 'alle ' + (ora(j) + 1) % 24}`);
     i = j + 1; }
-  return out.length ? out.join('; ') + '.' : 'nessuna banda aperta verso le altre province nelle prossime 24 ore.';
+  return out.length ? out.join('; ') + ` (ore ${oraZona()}).` : 'nessuna banda aperta verso le altre province nelle prossime 24 ore.';
 }
 function mountContest(btnCalc, apriCalc) {
   const bar = document.querySelector('.bar');
@@ -505,7 +505,7 @@ function mountContest(btnCalc, apriCalc) {
 
   const disegna = () => {
     const n = contestConti(C, h, cw), n0 = contestConti(C, 0, cw), nCw = contestConti(C, 0, true), max = C.n;
-    const quando = h ? 'alle ' + hhmm(C.ore[h].T - H / 2) : 'adesso', top = n.indexOf(Math.max(...n));
+    const quando = h ? 'alle ' + hhmm(C.ore[h].T - H / 2) + ' ' + oraZona() : 'adesso', top = n.indexOf(Math.max(...n));
     const lim0 = contestLimite(C, 0, cw);
     const barre = CB.map(([b, , col], i) => `<div class="ct-br"><span class="ct-bl">${b}</span><span class="ct-bb" style="width:${Math.max(2, (n0[i] - lim0[i]) / max * 150)}px;background:${col}"></span>${lim0[i] ? `<span class="ct-bb" style="width:${lim0[i] / max * 150}px;background:${chiaro(col)};margin-left:-8px"></span>` : ''}<b>${n0[i]}</b>${lim0[i] ? `<span class="cg-small">(${lim0[i]} al limite)</span>` : ''}</div>`).join('');
     const ord = CB.map((b, i) => [b[0], n0[i]]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
@@ -537,6 +537,7 @@ function mountContest(btnCalc, apriCalc) {
     res.querySelectorAll('.cg-sl .cg-fr').forEach(b => b.addEventListener('click', () => { h = Math.min(23, Math.max(0, h + +b.dataset.d)); disegna(); res.querySelector(`.cg-sl .cg-fr[data-d="${b.dataset.d}"]`).focus(); }));
     res.querySelectorAll('.cg-pv').forEach(g => g.addEventListener('click', () => { close(); apriCalc(me[0], g.dataset.k, () => open()); }));
   };
+  window.addEventListener('phf-orario', () => { try { if (pop.classList.contains('on') && C) disegna(); } catch (e) {} });   // interruttore UTC / ora italiana
   pop.querySelector('form').addEventListener('submit', async e => {
     e.preventDefault();
     const a = trova(ia.value);
@@ -596,7 +597,7 @@ const CSS = `
 .cg-sl input{flex:1}
 .cg-fr{font:inherit;font-size:13px;line-height:1;padding:4px 9px;border-radius:6px;border:1px solid var(--line,#dde2e8);background:var(--bg,#f6f7f9);color:var(--ink,#1b1f24);cursor:pointer}
 .cg-fr:hover{border-color:var(--foF2,#2f6fdc)}
-.cg-slh{min-width:52px;text-align:right}
+.cg-slh{min-width:84px;text-align:right}
 .cg-ok{color:var(--open,#1f9d55);font-weight:700}
 .cg-btn2{background:#c2570c;border-color:#c2570c;line-height:1.1;font-size:13px;padding:3px 10px;text-align:center}
 .ct-modo{display:inline-flex;border:1px solid var(--line,#dde2e8);border-radius:8px;overflow:hidden}
@@ -612,7 +613,10 @@ const CSS = `
 `;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 const f1 = v => v == null ? '–' : v.toFixed(1).replace('.', ',');
-const hhmm = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
+// orari: UTC (predefinito) oppure ora italiana, secondo l'interruttore in testata della pagina (dal 21/12/2026)
+const oraUTC = () => { try { return !window.PHF_ORARIO || window.PHF_ORARIO.utc !== false; } catch (e) { return true; } };
+const oraTZ = () => oraUTC() ? 'UTC' : 'Europe/Rome', oraZona = () => oraUTC() ? 'UTC' : 'ora it.';
+const hhmm = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: oraTZ() });
 function trova(txt) {
   const q = String(txt || '').trim().toUpperCase(); if (!q) return null;
   const sig = q.slice(0, 2);
@@ -697,7 +701,7 @@ function mount() {
         <div class="cg-col"><p style="margin:0 0 6px">Distanza <b>${Math.round(r.D0)} km</b> · punto medio vicino a <b>${esc(vicinoA[0])}</b>${vicina ? ` · ionosonda <b>${esc(vicina)}</b> a <b>${Math.round(dIono)} km</b> → ${aff}` : ''}</p>
         <div class="cg-spot"><p class="cg-small">Lettura degli spot del DX cluster…</p></div></div></div>
         <p class="cg-small" style="margin:8px 0 0">MUF stimata per ${Math.round(r.D)} km: <b>${f1(r.muf)} MHz</b> · FOT (85%): <b>${f1(r.fot)} MHz</b> · foF2 al punto medio: ${f1(r.s.fof2)} MHz${r.s.ftes ? ` · ftEs: ${f1(r.s.ftes)} MHz` : ''}${r.day ? ' · di giorno: 160 m e, oltre 500 km, 80 m penalizzati dallo strato D' : ''}.<br>
-        Ionosfera stimata nel punto a metà strada pesando le ionosonde: ${pesi}. Dati delle ${hhmm(r.s.t)} (ora italiana). Oltre 300 km dalla ionosonda la stima è “indicativa”, oltre 600 km “incerta”. Calcolo tra i capoluoghi di provincia: è un’indicazione, la verifica vera resta l’ascolto in banda.</p></div>
+        Ionosfera stimata nel punto a metà strada pesando le ionosonde: ${pesi}. Dati delle ${hhmm(r.s.t)} ${oraZona()}. Oltre 300 km dalla ionosonda la stima è “indicativa”, oltre 600 km “incerta”. Calcolo tra i capoluoghi di provincia: è un’indicazione, la verifica vera resta l’ascolto in banda.</p></div>
       <div class="cg-sec"><h3>2. Le prossime 24 ore per ${esc(a[1])}–${esc(b[1])}</h3>
         <div style="overflow-x:auto">${striscia(ore)}</div>
         <div class="cg-leg"><span><i style="background:var(--open,#1f9d55)"></i>aperta</span><span><i style="background:var(--marg,#d9a400)"></i>marginale</span><span><i style="background:var(--abs,#e07b39)"></i>assorbita</span><span><i style="background:var(--closed,#c9ced6)"></i>chiusa</span><span>· riquadro = adesso · in alto la banda migliore per ogni ora (ora italiana)</span></div>
@@ -714,13 +718,13 @@ function mount() {
     const disegna = () => {
       const k = +sl.value, o = ore[k], f = BANDE.find(x => x[0] === zBanda)[1];
       zb.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.b === zBanda));
-      slh.textContent = k ? hhmm(o.T - H / 2) : 'adesso';
+      slh.textContent = k ? hhmm(o.T - H / 2) + ' ' + oraZona() : 'adesso';
       const s = ionoAlle(o.T, [a[2], a[3]], dati, prevStazioni());
       const zbox = res.querySelector('.cg-zmap'), ztxt = res.querySelector('.cg-ztxt');
       if (!s) { zbox.innerHTML = mappaZona(a, b, { chiusa: true }); ztxt.innerHTML = '<p class="cg-small">Dati non disponibili per quest’ora.</p>'; return; }
       const z = zona(f, s), stB = o.st ? o.st[zBanda] : null;
       zbox.innerHTML = mappaZona(a, b, z);
-      const quando = `Sui <b>${zBanda}</b> ${k ? 'alle <b>' + hhmm(o.T - H / 2) + '</b>' : '<b>adesso</b>'}:`;
+      const quando = `Sui <b>${zBanda}</b> ${k ? 'alle <b>' + hhmm(o.T - H / 2) + ' ' + oraZona() + '</b>' : '<b>adesso</b>'}:`;
       const corr = b[0] === a[0] ? '' : `<p style="margin:8px 0 0">${esc(b[1])} (${Math.round(r.D0)} km): ${stB ? `banda <b>${TXT[stB]}</b>` : 'nessun dato'}${stB === 'closed' && !z.chiusa && r.D0 < z.salto ? ' – è dentro la zona di silenzio' : ''}.</p>`;
       ztxt.innerHTML = z.chiusa
         ? `<p style="margin:0">${quando}</p><p style="margin:8px 0 0">${z.assorbita ? 'la banda è <b>assorbita</b> dallo strato D (di giorno).' : 'la banda è <b>chiusa</b> a tutte le distanze: la frequenza supera la MUF anche per i collegamenti lunghi.'}</p>${corr}`
@@ -735,6 +739,7 @@ function mount() {
     const cl = boxCluster(await leggiCluster(), bandaCl, AREA_DI[a[0]], AREA_DI[b[0]]);
     spot.innerHTML = cl + boxWspr(await leggiWspr(), bandaCl, r.mid, r.D0);
   });
+  window.addEventListener('phf-orario', () => { if (pop.classList.contains('on') && res.querySelector('.cg-big')) pop.querySelector('form').requestSubmit(); });   // interruttore UTC / ora italiana
   mountContest(btn, (sa, sb, poi) => { open(); ia.value = sa; ib.value = sb; dopo = poi || null; pop.querySelector('form').requestSubmit(); });
 }
 document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', mount) : mount();
