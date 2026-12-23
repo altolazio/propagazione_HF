@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://propagazione.arialtolazio.it/sitemap.xml
