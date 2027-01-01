@@ -1,2 +1,3 @@
 ora_utc,banda,tx,rx_attivi_0_500km,sentito_0_500km,rx_attivi_500_1000km,sentito_500_1000km,rx_attivi_1000_2000km,sentito_1000_2000km,rx_attivi_2000_3000km,sentito_2000_3000km,km_max_sentito,snr_max_100w_db
 2027-01-01T00:00:00Z,40 m,I0LYO,15,0,89,0,191,73,16,8,8377,37
+2027-01-01T01:00:00Z,40 m,I0LYO,17,0,91,1,184,104,18,5,7537,32
